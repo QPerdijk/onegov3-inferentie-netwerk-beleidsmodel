@@ -24,19 +24,19 @@ dash.calc('score_gem', {
 (function () {
   const ORGS = ['ministerie', 'uitvoering', 'provincie', 'gemeenten'];
   const state = { sc: 'S0', variant: 'beste' };
-  const DRAWINGS = ['takeaway', 'bestname', 'kv', 'kd', 'load', 'orgload', 'extern', 'exttot', 'orgtable', 'rank'];
+  const DRAWINGS = ['takeaway', 'bestname', 'kv', 'kd', 'load', 'stack', 'orgload', 'extern', 'exttot', 'orgtable', 'rank'];
   const num = (v) => (v === null || v === undefined || v === '' ? NaN : +v);
   const fmt = (v, d) => (isNaN(v) ? '—' : v.toLocaleString('nl-NL', { minimumFractionDigits: d, maximumFractionDigits: d }));
   const parseT = d3.timeParse('%Y-%m-%dT%H:%M');
   const fmtT = d3.timeFormat('%a %d-%m %H:%M');
   const enc = (s) => encodeURIComponent(s);
   const orgColor = (o) => dash.colors[ORGS.indexOf(o) % dash.colors.length];
-  const swatch = { nul: 'var(--cds-chart-muted)', beste: () => 'var(--color-fg)' };
+  const swatch = { nul: 'var(--cds-chart-muted)', beste: () => 'var(--color-fg)', extern: () => dash.colors[4 % dash.colors.length] };
 
   // Kleur van de legenda's (alleen stijl).
   document.querySelectorAll('[data-sw]').forEach((el) => {
     const k = el.getAttribute('data-sw');
-    el.style.background = k === 'nul' ? swatch.nul : k === 'beste' ? swatch.beste() : orgColor(k);
+    el.style.background = k === 'nul' ? swatch.nul : k === 'beste' ? swatch.beste() : k === 'extern' ? swatch.extern() : orgColor(k);
   });
 
   // Keuzes: alleen luisteren en tekenen.
@@ -192,6 +192,80 @@ dash.calc('score_gem', {
       { name: 'nulmeting', color: swatch.nul, dash: '4 3', points: pts(sel('nulmeting'), 'bezetting_pct') },
       { name: 'beste', color: swatch.beste(), width: 2, points: pts(sel('beste'), 'bezetting_pct') },
     ], { ymax: 100, ref: 90, unit: '%', label: 'GPU-belasting van alle overheden per uur, nulmeting en beste combinatie' });
+  });
+
+  // ---- gestapeld vlak: GPU's in gebruik per organisatie + extern -----------------------------
+  function stacked(el, layers, opt) {
+    el.replaceChildren();
+    const W = Math.max(280, el.clientWidth), H = 260;
+    const m = { t: 10, r: 12, b: 28, l: 44 };
+    const n = layers[0] ? layers[0].points.length : 0;
+    if (!n) { el.textContent = '—'; return; }
+    const times = layers[0].points.map((p) => p.t);
+    const tops = [];
+    let acc = new Array(n).fill(0);
+    layers.forEach((L) => {
+      const lo = acc, hi = acc.map((a, i) => a + (isNaN(L.points[i]?.v) ? 0 : L.points[i].v));
+      tops.push({ ...L, lo, hi }); acc = hi;
+    });
+    const x = d3.scaleTime().domain(d3.extent(times)).range([m.l, W - m.r]);
+    const y = d3.scaleLinear().domain([0, Math.max(opt.ymax || 0, opt.ref || 0, d3.max(acc)) * 1.05]).nice().range([H - m.b, m.t]);
+    const svg = d3.select(el).append('svg').attr('width', W).attr('height', H).attr('role', 'img').attr('aria-label', opt.label);
+    svg.append('g').attr('transform', `translate(0,${H - m.b})`)
+      .call(d3.axisBottom(x).ticks(W < 520 ? 4 : 7).tickFormat(d3.timeFormat('%a %d-%m')))
+      .call((g) => g.select('.domain').style('stroke', 'var(--cds-chart-axis)'))
+      .call((g) => g.selectAll('line').style('stroke', 'var(--cds-chart-axis)'));
+    svg.append('g').attr('transform', `translate(${m.l},0)`)
+      .call(d3.axisLeft(y).ticks(5).tickSize(-(W - m.l - m.r)))
+      .call((g) => g.select('.domain').remove())
+      .call((g) => g.selectAll('line').style('stroke', 'var(--cds-chart-grid)'));
+    tops.forEach((L) => {
+      const area = d3.area().x((_, i) => x(times[i])).y0((_, i) => y(L.lo[i])).y1((_, i) => y(L.hi[i]));
+      svg.append('path').datum(times).attr('d', area).style('fill', L.color).style('opacity', 0.85)
+        .style('stroke', 'var(--color-panel)').style('stroke-width', 0.5);
+    });
+    if (opt.ref !== undefined) {
+      svg.append('line').attr('x1', m.l).attr('x2', W - m.r).attr('y1', y(opt.ref)).attr('y2', y(opt.ref))
+        .style('stroke', 'var(--cds-chart-reference)').style('stroke-dasharray', '3 3');
+    }
+    const tip = document.createElement('div'); tip.className = 'bm-tip'; tip.hidden = true; el.append(tip);
+    const cursor = svg.append('line').attr('y1', m.t).attr('y2', H - m.b).style('stroke', 'var(--cds-chart-axis)').style('visibility', 'hidden');
+    svg.append('rect').attr('x', m.l).attr('y', m.t).attr('width', W - m.l - m.r).attr('height', H - m.t - m.b)
+      .style('fill', 'transparent')
+      .on('pointermove', (ev) => {
+        const [px] = d3.pointer(ev);
+        const i = Math.max(0, Math.min(n - 1, d3.bisectCenter(times, x.invert(px))));
+        cursor.attr('x1', x(times[i])).attr('x2', x(times[i])).style('visibility', 'visible');
+        tip.replaceChildren();
+        const h = document.createElement('div'); h.className = 'bm-tip-h'; h.textContent = fmtT(times[i]); tip.append(h);
+        tops.slice().reverse().forEach((L) => {
+          const row = document.createElement('div');
+          const sw = document.createElement('i'); sw.className = 'bm-sw'; sw.style.background = L.color; sw.style.marginRight = '6px';
+          row.append(sw, document.createTextNode(`${L.name}: ${fmt(L.hi[i] - L.lo[i], 1)} GPU`));
+          tip.append(row);
+        });
+        const tot = document.createElement('div'); tot.className = 'bm-tip-h';
+        tot.textContent = `totaal: ${fmt(acc[i], 1)} GPU (eigen capaciteit ${fmt(opt.ref, 0)})`; tip.append(tot);
+        tip.hidden = false;
+        const left = x(times[i]) + 12;
+        tip.style.left = (left + tip.offsetWidth > W ? x(times[i]) - tip.offsetWidth - 12 : left) + 'px';
+        tip.style.top = m.t + 'px';
+      })
+      .on('pointerleave', () => { tip.hidden = true; cursor.style('visibility', 'hidden'); });
+  }
+
+  dash.draw('stack', (el) => {
+    const t = tijdRows();
+    if (!chartState(el, t)) return;
+    const v = el.getAttribute('data-variant');
+    const rows = (o) => t.data.filter((r) => r.sid === state.sc && r.variant === v && r.organisatie === o);
+    // Zelfde y-as voor nulmeting en beste: hoogste totaal van beide varianten in dit scenario.
+    const tot = d3.rollup(t.data.filter((r) => r.sid === state.sc && r.organisatie !== 'alle overheden'),
+      (g) => d3.sum(g, (r) => num(r.gpus_in_gebruik) + num(r.extern_ref_gpus)), (r) => r.variant, (r) => r.tijd);
+    const ymax = d3.max(Array.from(tot.values()).flatMap((mp) => Array.from(mp.values())));
+    const layers = ORGS.map((o) => ({ name: o, color: orgColor(o), points: pts(rows(o), 'gpus_in_gebruik') }));
+    layers.push({ name: 'extern ingekocht', color: swatch.extern(), points: pts(rows('alle overheden'), 'extern_ref_gpus') });
+    stacked(el, layers, { ref: 27, ymax, label: `Opgeteld GPU-gebruik per organisatie, gestapeld, met externe inkoop (${v})` });
   });
 
   dash.draw('orgload', (el) => {

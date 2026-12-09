@@ -5,7 +5,8 @@
 Draait alle 4 scenario's x 24 hefboomcombinaties voor een week (zoals experimenten.py) en schrijft:
 * kpi.json  - per scenario en combinatie de netwerkmetrics, totaalscore, nulmeting en beste;
 * org.json  - per scenario, combinatie en organisatie de metrics per organisatie;
-* tijd.json - per uur de bezetting en extern ingekochte GPU-kracht per organisatie, nulmeting en beste.
+* tijd.json - per uur de bezetting, de GPU's in gebruik en extern ingekochte GPU-kracht per organisatie,
+  nulmeting en beste.
 Elk bestand is {rows, meta}; meta bevat de code van dit script.
 """
 
@@ -57,14 +58,17 @@ def main():
             def per_uur(key):
                 return np.array(ts[key]).reshape(-1, 4).mean(axis=1)
 
+            m = runs[(sn, b)]
             reeksen = {"alle overheden": (per_uur("gpu_gebruik_t.o.v._nominaal_pct"),
-                                          sum(per_uur(f"extern_{o}_ref_gpus") for o in ORGANISATIES))}
+                                          sum(per_uur(f"extern_{o}_ref_gpus") for o in ORGANISATIES), m.nominaal)}
             for o in ORGANISATIES:
-                reeksen[o] = (per_uur(f"gebruik_{o}_pct"), per_uur(f"extern_{o}_ref_gpus"))
-            for o, (bez, ext) in reeksen.items():
+                reeksen[o] = (per_uur(f"gebruik_{o}_pct"), per_uur(f"extern_{o}_ref_gpus"), m.orgs[o].ref_gpus)
+            for o, (bez, ext, gpus) in reeksen.items():
                 for u, bz, ex in zip(uren, bez, ext):
+                    # gpus_in_gebruik: eigen referentie-GPU's in gebruik (bezetting x eigen capaciteit)
                     tijd.append(dict(sid=sid, variant=variant, beleid=b.kort, tijd=u, organisatie=o,
-                                     bezetting_pct=r(bz, 1), extern_ref_gpus=r(ex, 3)))
+                                     bezetting_pct=r(bz, 1), gpus_in_gebruik=r(bz * gpus / 100, 2),
+                                     extern_ref_gpus=r(ex, 3)))
     code = Path(__file__).read_text(encoding="utf-8")
     meta = [{"label": "dashboard_data.py", "value": code, "type": "code", "lang": "python"},
             {"label": "Model", "value": "beleidsmodel/model.py en experimenten.py, branch model_quintus"},

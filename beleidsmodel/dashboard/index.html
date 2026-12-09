@@ -29,6 +29,7 @@
 .bm-legend { display: flex; flex-wrap: wrap; gap: var(--cds-gap-md); font-size: var(--cds-font-size-caption); color: var(--color-fg-muted); margin: 0 0 var(--cds-gap-sm); }
 .bm-legend span { display: inline-flex; align-items: center; gap: 6px; }
 .bm-sw { display: inline-block; width: 14px; height: 3px; border-radius: 2px; }
+.bm-h3 { font-size: var(--cds-font-size-body); font-weight: var(--cds-font-weight-medium); margin: 0 0 var(--cds-gap-sm); }
 .bm-row2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(380px, 1fr)); gap: var(--cds-gap-md); }
 .bm-tablewrap { overflow-x: auto; }
 .bm-table { border-collapse: collapse; width: 100%; font-size: var(--cds-font-size-caption); font-variant-numeric: tabular-nums; }
@@ -112,6 +113,16 @@
     <p class="bm-note">Uurgemiddelde, in % van de 27 referentie-GPU's. De stippellijn ligt op 90%.</p>
     <div class="bm-legend"><span><i class="bm-sw" data-sw="nul"></i>nulmeting</span><span><i class="bm-sw" data-sw="beste"></i>beste combinatie</span></div>
     <div class="bm-panel"><div class="bm-chart dash-skeleton" id="grafiek-belasting" data-draw="load" data-source="tijd"></div></div>
+  </section>
+
+  <section id="gestapeld">
+    <h2>Opgeteld GPU-gebruik, gestapeld per organisatie</h2>
+    <p class="bm-note">Uurgemiddelde, in referentie-GPU's. Elke laag is wat de GPU's van die organisatie verwerken (ook werk voor anderen); bovenop staat de extern ingekochte kracht. De stippellijn is de eigen capaciteit van de vier overheden samen (27).</p>
+    <div class="bm-legend"><span><i class="bm-sw" data-sw="ministerie"></i>ministerie</span><span><i class="bm-sw" data-sw="uitvoering"></i>uitvoering</span><span><i class="bm-sw" data-sw="provincie"></i>provincie</span><span><i class="bm-sw" data-sw="gemeenten"></i>gemeenten</span><span><i class="bm-sw" data-sw="extern"></i>extern ingekocht</span></div>
+    <div class="bm-row2">
+      <div class="bm-panel"><h3 class="bm-h3">Nulmeting</h3><div class="bm-chart dash-skeleton" id="grafiek-stapel-nul" data-draw="stack" data-variant="nulmeting" data-source="tijd"></div></div>
+      <div class="bm-panel"><h3 class="bm-h3">Beste combinatie</h3><div class="bm-chart dash-skeleton" id="grafiek-stapel-beste" data-draw="stack" data-variant="beste" data-source="tijd"></div></div>
+    </div>
   </section>
 
   <section id="per-organisatie">
