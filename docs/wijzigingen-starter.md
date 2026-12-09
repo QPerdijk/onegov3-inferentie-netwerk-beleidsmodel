@@ -50,7 +50,23 @@ De rekenmotor in `engine/` is overgenomen uit de starter-repo (`docs/challenge/t
 
 **Resultaat.** Zonder `planning` rekent alles precies als de starter. Alle scenario's van de starter geven in beide standen dezelfde samenvatting en dezelfde beslissingen als vóór de wijziging. Alle bestaande tests slagen; drie nieuwe tests staan in `backend/tests/test_api.py`.
 
-## Wat bewust hetzelfde bleef
+## 5. Zelfstandig Mesa-ABM naast de startermotor
+
+Op teamverzoek is een eerste ABM toegevoegd in `abm/`, met drie Python-hoofdbestanden: `agents.py`,
+`model.py` en `model_run.py`. Dit gebruikt de fictieve netwerk-, beleids- en vraagdata, de jaarfactoren
+uit `config/jaar.yaml` en de batchdeadlines. De kalenderberekening volgt onze eerdere implementatie in
+`backend/app/year.py`. Alle nieuwe gedrags- en kostprijsaannames staan in `abm/config.yaml`.
+
+De ABM-router, uurwachtrijen en verrekening zijn nieuw geschreven. De vier organisatieagents bepalen
+hun eigen capaciteitsaanbod en prijs. Deelplafonds zijn harde maxima; eigen en extern werk gebruiken
+dezelfde capaciteit. Er is geen overname van de starter-switchingtol of solidariteitsreserve. Werk
+blijft over dagen bewaard. De nieuwe code heeft commentaar en docstrings en eigen gedragscontroles.
+
+Er is voor dit ABM niets gewijzigd in `engine/`, `data/`, `gateways/` of `docs/challenge/`. De bestaande
+frontend en API blijven de eerdere motor gebruiken. Gatewaypaden in het ABM zijn gesimuleerd, zonder
+HTTP- of modelaanroepen. Zie [../abm/README.md](../abm/README.md) voor de volledige regels en beperkingen.
+
+## Wat bewust hetzelfde bleef in de bestaande startermotor
 
 - **Achterwaarts compatibel.** Een getal bij `/admin/load` betekent net als vroeger: belasting met de hoogste prioriteit. Een status zonder `load_by_tier`, van een gateway die nog niet is bijgewerkt, wordt gelezen zoals de starter dat deed. Zo kan een federatie leden stap voor stap bijwerken.
 - **Verrekening en markt** zijn niet veranderd. Router en simulator kregen alleen de optionele uitbreidingen uit punt 3 en 4; zonder die opties zijn de rekenregels gelijk.
