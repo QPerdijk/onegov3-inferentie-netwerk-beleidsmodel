@@ -19,9 +19,7 @@ import matplotlib.dates as mdates  # noqa: E402
 import matplotlib.pyplot as plt  # noqa: E402
 import numpy as np  # noqa: E402
 
-import dataclasses  # noqa: E402
-
-from model import GROOTTEBELEID, NORM_S, ORGANISATIES, Beleid, InferentieNetwerk, Scenario, scenarios  # noqa: E402
+from model import GROOTTEBELEID, NORM_S, ORGANISATIES, Beleid, InferentieNetwerk, scenarios  # noqa: E402
 
 HERE = Path(__file__).resolve().parent
 FIG = HERE / "figuren"
@@ -521,120 +519,128 @@ def fig_ranglijst(metr, horizon, naam):
     plt.close(fig)
 
 
-NORM_CHAT, NORM_KRITIEK = 95.0, 95.0
+KPI = [  # (sleutel, titel, eenheid, richting) voor het overzicht
+    ("p95_belasting_pct", "P95-belasting", "%", -1),
+    ("kwartieren_zonder_headroom_pct", "Kwartieren >90% vol", "%", -1),
+    ("interactief_binnen_10s_pct", "Chat binnen 10 s", "%", +1),
+    ("chat_gemeenten_binnen_10s_pct", "Chat gemeenten <10 s", "%", +1),
+    ("kritiek_binnen_5s_pct", "Kritiek binnen 5 s", "%", +1),
+    ("gemiste_batch_deadlines", "Gemiste deadlines", "aantal", -1),
+    ("aandeel_extern_tokens_pct", "Tokens extern", "%", -1),
+    ("kosten_totaal_eur", "Kosten", "EUR", -1),
+]
 
 
-def doelen(beleid: Beleid) -> dict:
-    """Doel per organisatie: de norm (95%), maar nooit strenger dan wat vandaag (vraag x1, huidige GPU's)
-    met hetzelfde beleid gehaald wordt. Zo meten we het capaciteitstekort, niet wat capaciteit niet kan
-    oplossen (bijv. kritieke vertaalprompts van gemeenten die alleen al ~9 s rekentijd hebben)."""
-    om = InferentieNetwerk(beleid, Scenario("vandaag"), 7).run().metrics_per_org()
-    return {k: {o: min(norm, v) - 0.5 for o, v in om[k].items()}
-            for k, norm in (("chat_binnen_10s_pct", NORM_CHAT), ("kritiek_binnen_5s_pct", NORM_KRITIEK))}
+def status(v, n, richting, eenheid):
+    """Pijl en kleur voor de verandering t.o.v. de nulmeting."""
+    drempel = 0.5 if eenheid in ("%", "aantal") else 0.01 * max(abs(n), 1)
+    if richting == 0 or abs(v - n) <= drempel:
+        return "=", "#888888"
+    beter = (v - n) * richting > 0
+    return ("beter" if beter else "slechter"), ("#1a9850" if beter else "#d73027")
 
 
-def tekort(om, doel) -> float:
-    """Hoe ver de organisaties van hun doel af zitten (0 = alles gehaald)."""
-    return (sum(max(0.0, doel[k][o] - om[k][o]) for k in doel for o in om[k])
-            + 10 * sum(om["gemiste_deadlines"].values()))
+def fig_overzicht(runs, metr, org, horizon, naam):
+    """Eén pagina: per scenario de kerncijfers (nulmeting -> beste), de belasting over de week en per organisatie."""
+    scen = list(scenarios(horizon))
+    orgs = list(ORGANISATIES)
+    fig = plt.figure(figsize=(26, 17))
+    gs = fig.add_gridspec(3, len(scen), height_ratios=[1.25, 1.0, 1.0], hspace=0.35, wspace=0.18)
+    for j, sn in enumerate(scen):
+        best = beste(metr, sn)
+        n, b = metr[(sn, NUL)], metr[(sn, best)]
+        # 1. kerncijfers
+        ax = fig.add_subplot(gs[0, j])
+        ax.axis("off")
+        ax.set_title(f"{sn}\nbeste combinatie: {best.kort}", fontsize=12, fontweight="bold", loc="left")
+        ax.text(0.00, 0.93, "metric", fontsize=9, color="#555555", transform=ax.transAxes)
+        ax.text(0.50, 0.93, "nulmeting", fontsize=9, color="#555555", transform=ax.transAxes, ha="right")
+        ax.text(0.72, 0.93, "beste", fontsize=9, color="#555555", transform=ax.transAxes, ha="right")
+        for r, (k, titel, eenh, richting) in enumerate(KPI):
+            y = 0.83 - r * 0.105
+            woord, kleur = status(b[k], n[k], richting, eenh)
+            fmt = (lambda v: f"{v:,.0f}") if eenh in ("EUR", "aantal") else (lambda v: f"{v:.1f}")
+            ax.text(0.00, y, f"{titel} [{eenh}]", fontsize=10, transform=ax.transAxes)
+            ax.text(0.50, y, fmt(n[k]), fontsize=10, transform=ax.transAxes, ha="right")
+            ax.text(0.72, y, fmt(b[k]), fontsize=10, transform=ax.transAxes, ha="right", fontweight="bold")
+            ax.text(0.76, y, woord, fontsize=10, transform=ax.transAxes, color=kleur, fontweight="bold")
+        # 2. belasting over de week (alle overheden)
+        ax = fig.add_subplot(gs[1, j])
+        for bb, c, lab in [(NUL, "#999999", "nulmeting"), (best, "#d95f02", "beste")]:
+            t, y = uur(runs[(sn, bb)].ts, "gpu_gebruik_t.o.v._nominaal_pct")
+            ax.plot(t, y, color=c, lw=1.2, label=lab)
+        ax.axhline(90, color="red", ls=":", lw=0.8)
+        ax.set_ylim(0, 105)
+        as_tijd(ax, horizon)
+        ax.tick_params(labelsize=7)
+        ax.set_title("GPU-belasting alle overheden [% van 27 ref-GPU's], uurgemiddelde", fontsize=9, loc="left")
+        if j == 0:
+            ax.legend(fontsize=8, loc="lower left")
+        # 3. per organisatie: gemiddelde bezetting en kwartieren >90% vol
+        ax = fig.add_subplot(gs[2, j])
+        x = np.arange(len(orgs))
+        for v, (bb, alpha, lab) in enumerate([(NUL, 0.45, "nulmeting"), (best, 1.0, "beste")]):
+            gem = [org[(sn, bb)]["bezetting_gem_pct"][o] for o in orgs]
+            vol = [org[(sn, bb)]["kwartieren_vol_pct"][o] for o in orgs]
+            xs = x + (v - 0.5) * 0.38
+            ax.bar(xs, gem, 0.36, color=[ORG_KLEUR[o] for o in orgs], alpha=alpha,
+                   label=f"gem. bezetting ({lab})")
+            ax.scatter(xs, vol, marker="v" if v == 0 else "D", color="black", s=25, zorder=3,
+                       label=f"kwartieren >90% vol ({lab})")
+            for xi, g in zip(xs, gem):
+                ax.text(xi, g + 1, f"{g:.0f}", ha="center", fontsize=7)
+        ax.set_xticks(x, orgs, fontsize=9)
+        ax.set_ylim(0, 105)
+        ax.grid(alpha=0.3, axis="y")
+        ax.set_title("Per organisatie: balk = gemiddelde bezetting eigen GPU's [%] (licht = nulmeting),\n"
+                     "zwart = % kwartieren boven 90%", fontsize=9, loc="left")
+        if j == 0:
+            ax.legend(fontsize=7, loc="upper left")
+    fig.suptitle("OVERZICHT - een week per scenario: nulmeting (geen headroom, geen batchvenster, FIFO) tegenover de "
+                 f"beste hefboomcombinatie - {SIM}", fontsize=14, fontweight="bold")
+    fig.savefig(FIG / naam, dpi=90, bbox_inches="tight")
+    plt.close(fig)
 
 
-def capaciteit_bij(vraagfactor: float, beleid: Beleid, stap: int = 2, max_iter: int = 40):
-    """Gretig: voeg steeds `stap` GPU's toe bij de organisatie waar het tekort het meest daalt."""
-    extra = {o: 0 for o in ORGANISATIES}
-    pad = []
-    doel = doelen(beleid)
-
-    def run(ex):
-        sc = Scenario(f"vraag x{vraagfactor}", vraagfactor=vraagfactor, extra_gpus=tuple(ex.items()))
-        m = InferentieNetwerk(beleid, sc, 7).run()
-        return m.metrics(), m.metrics_per_org()
-
-    mt, om = run(extra)
-    pad.append((dict(extra), tekort(om, doel), mt, om))
-    for _ in range(max_iter):
-        if tekort(om, doel) <= 0:
-            break
-        kandidaten = []
+def schrijf_overzicht(metr, org, horizon, pad):
+    """Dezelfde kerncijfers als markdown-tabel (resultaten/overzicht_week.md)."""
+    scen = list(scenarios(horizon))
+    regels = ["# Overzicht per scenario (week) - GESIMULEERD", "",
+              "Nulmeting = headroom 0%, batchvenster uit, FIFO. Beste = hoogste totaalscore zonder verslechtering van "
+              "chat, deadlines en extern (zie README).", ""]
+    for sn in scen:
+        best = beste(metr, sn)
+        n, b = metr[(sn, NUL)], metr[(sn, best)]
+        regels += [f"## {sn}", "", f"Beste combinatie: **{best.naam}**", "",
+                   "| Metric | Nulmeting | Beste | |", "|---|---:|---:|---|"]
+        for k, titel, eenh, richting in KPI:
+            woord, _ = status(b[k], n[k], richting, eenh)
+            regels.append(f"| {titel} [{eenh}] | {n[k]:,.1f} | {b[k]:,.1f} | {woord} |")
+        regels += ["", "| Organisatie | Bezetting gem. (nul → beste) | Kwartieren >90% | Chat <10 s | Kritiek <5 s |",
+                   "|---|---|---|---|---|"]
         for o in ORGANISATIES:
-            ex = {**extra, o: extra[o] + stap}
-            kandidaten.append((tekort(run(ex)[1], doel), ORGANISATIES[o][1] * -1, o, ex))
-        _, _, o, extra = min(kandidaten)
-        mt, om = run(extra)
-        pad.append((dict(extra), tekort(om, doel), mt, om))
-        # Stop als 3 stappen samen het tekort niet meer dan 1 punt verlagen: de rest is geen capaciteitsprobleem.
-        if len(pad) > 3 and pad[-4][1] - pad[-1][1] < 1.0:
-            pad = pad[:-3]
-            break
-    return pad
-
-
-def fig_capaciteit(naam, vraagfactor=2.5):
-    """Hoeveel extra GPU's zijn nodig als alle vraag x2,5 wordt (week)?"""
-    varianten = [(NUL, "nulmeting"), (Beleid(headroom=0.2, batchvenster=True, grootte=1), "H20 | venster | klein1e")]
-    fig, axes = plt.subplots(1, 3, figsize=(22, 6))
-    # a) proportioneel: elke organisatie krijgt hetzelfde percentage extra GPU's
-    factoren = [1.0, 1.5, 2.0, 2.25, 2.5, 2.75, 3.0]
-    rijen = []
-    for (b, lab), c in zip(varianten, ["#444444", "#d95f02"]):
-        chat, minchat = [], []
-        for f in factoren:
-            ex = tuple((o, round(g * (f - 1))) for o, (g, _) in ORGANISATIES.items())
-            m = InferentieNetwerk(b, Scenario("x", vraagfactor=vraagfactor, extra_gpus=ex), 7).run()
-            om = m.metrics_per_org()
-            chat.append(m.metrics()["interactief_binnen_10s_pct"])
-            minchat.append(min(om["chat_binnen_10s_pct"].values()))
-        totaal = [sum(round(g * (f - 1)) for g, _ in ORGANISATIES.values()) for f in factoren]
-        axes[0].plot(totaal, chat, "o-", color=c, label=f"{lab}: chat alle organisaties")
-        axes[0].plot(totaal, minchat, "s--", color=c, alpha=0.7, label=f"{lab}: slechtste organisatie")
-    axes[0].axhline(95, color="red", ls=":", lw=0.8)
-    axes[0].set_xlabel("extra GPU's in totaal (nu 24), naar rato verdeeld")
-    axes[0].set_ylabel("chat binnen 10 s [% tokens]")
-    axes[0].set_title(f"a) Vraag x{vraagfactor}: alle organisaties evenveel % erbij", fontsize=10)
-    axes[0].grid(alpha=0.3)
-    axes[0].legend(fontsize=7)
-    # b/c) gretige verdeling: waar helpt een extra GPU het meest?
-    for (b, lab), ax in zip(varianten, axes[1:]):
-        pad = capaciteit_bij(vraagfactor, b)
-        stappen = np.arange(len(pad))
-        onder = np.zeros(len(pad))
-        for o in ORGANISATIES:
-            v = np.array([p[0][o] for p in pad], dtype=float)
-            ax.bar(stappen, v, bottom=onder, color=ORG_KLEUR[o], label=o)
-            onder += v
-        ax2 = ax.twinx()
-        ax2.plot(stappen, [p[1] for p in pad], "k.-", lw=1, label="tekort t.o.v. normen")
-        ax2.set_ylabel("tekort (%-punten onder het doel + 10 per gemiste deadline)", fontsize=8)
-        eind = pad[-1][0]
-        ax.set_title(f"{'b' if ax is axes[1] else 'c'}) Gretige verdeling, {lab}\nnodig: "
-                     + ", ".join(f"{o} +{n}" for o, n in eind.items()) + f" = +{sum(eind.values())} GPU's",
-                     fontsize=9)
-        ax.set_xlabel("stap (telkens +2 GPU's waar het tekort het meest daalt)")
-        ax.set_ylabel("extra GPU's (gestapeld)")
-        ax.legend(fontsize=7, loc="upper left")
-        rijen.append((lab, eind, pad[-1][1], pad[-1][2], pad[-1][3]))
-    fig.suptitle(f"Hoeveel extra GPU's bij x{vraagfactor} zoveel aanvragen? Doel per organisatie: chat >= 95% binnen "
-                 "10 s en kritiek >= 95% binnen 5 s (of het niveau van vandaag als dat lager is), geen gemiste "
-                 f"deadlines - week - {SIM}", fontsize=11)
-    save(fig, naam)
-    with (RES / f"capaciteit_vraag_x{vraagfactor}.csv").open("w", newline="") as fh:
-        w = csv.writer(fh)
-        w.writerow(["beleid", *[f"extra_{o}" for o in ORGANISATIES], "extra_totaal", "tekort",
-                    *[f"chat_{o}" for o in ORGANISATIES], "p95_belasting_pct"])
-        for lab, eind, tk, mt, om in rijen:
-            w.writerow([lab, *eind.values(), sum(eind.values()), round(tk, 2),
-                        *[round(om["chat_binnen_10s_pct"][o], 1) for o in ORGANISATIES],
-                        round(mt["p95_belasting_pct"], 1)])
-    return rijen
+            on, ob = org[(sn, NUL)], org[(sn, best)]
+            regels.append(f"| {o} | {on['bezetting_gem_pct'][o]:.0f} → {ob['bezetting_gem_pct'][o]:.0f}% | "
+                          f"{on['kwartieren_vol_pct'][o]:.0f} → {ob['kwartieren_vol_pct'][o]:.0f}% | "
+                          f"{on['chat_binnen_10s_pct'][o]:.0f} → {ob['chat_binnen_10s_pct'][o]:.0f}% | "
+                          f"{on['kritiek_binnen_5s_pct'][o]:.0f} → {ob['kritiek_binnen_5s_pct'][o]:.0f}% |")
+        regels.append("")
+    pad.write_text("\n".join(regels), encoding="utf-8")
 
 
 def main():
+    import argparse
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--maand", action="store_true", help="ook de horizon van een maand draaien")
+    a = ap.parse_args()
     FIG.mkdir(exist_ok=True)
     RES.mkdir(exist_ok=True)
     for old in [*FIG.glob("week_*.png"), *FIG.glob("maand_*.png")]:
         old.unlink()
-    for horizon, tag in ((7, "week"), (30, "maand")):
+    for horizon, tag in [(7, "week")] + ([(30, "maand")] if a.maand else []):
         runs, metr, org = draai_alles(horizon)
+        fig_overzicht(runs, metr, org, horizon, f"{tag}_00_OVERZICHT.png")
+        schrijf_overzicht(metr, org, horizon, RES / f"overzicht_{tag}.md")
         fig_tijdreeks(runs, metr, horizon, f"{tag}_01_tijdreeks_nulmeting_vs_beste.png")
         fig_bezetting_org(runs, metr, horizon, f"{tag}_02_bezetting_per_organisatie.png")
         fig_belasting_org(org, metr, horizon, f"{tag}_03_belasting_per_organisatie_per_scenario.png")
@@ -649,14 +655,7 @@ def main():
         fig_kosten(runs, metr, horizon, f"{tag}_12_kosten_per_organisatie.png")
         for sn in scenarios(horizon):
             print(f"{tag} {sn}: beste = {beste(metr, sn).naam}", flush=True)
-            for o in ORGANISATIES:
-                om = org[(sn, NUL)]
-                print(f"    {o:11s} nulmeting: gem {om['bezetting_gem_pct'][o]:5.1f}%  P95 "
-                      f"{om['bezetting_p95_pct'][o]:5.1f}%  piek {om['bezetting_piek_pct'][o]:5.1f}%  >90% "
-                      f"{om['kwartieren_vol_pct'][o]:5.1f}%", flush=True)
         del runs
-    for lab, eind, tk, mt, om in fig_capaciteit("week_13_capaciteit_vraag_x2,5.png"):
-        print("capaciteit x2,5", lab, eind, "tekort", round(tk, 1), flush=True)
 
 
 if __name__ == "__main__":

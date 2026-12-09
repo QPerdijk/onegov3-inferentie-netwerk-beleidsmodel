@@ -13,7 +13,7 @@ dat chat (interactief) of kritiek werk trager wordt.
 python3 -m venv .venv
 .venv/bin/pip install -r requirements.txt
 .venv/bin/python genereer_vraag.py        # (alleen nodig na aanpassen van de generator)
-.venv/bin/python experimenten.py          # 5 scenario's x 24 hefboomcombinaties, week + maand
+.venv/bin/python experimenten.py          # 4 scenario's x 24 hefboomcombinaties, een week (--maand: ook een maand)
 .venv/bin/python ema_koppeling.py         # EMA Workbench: 40 onzekerheidsscenario's x 24 beleidsopties
 .venv/bin/python draai.py --scenario S2 --headroom 0.2 --batchvenster aan --grootte 2   # de knoppen
 ```
@@ -31,7 +31,7 @@ python3 -m venv .venv
 
 | | In het model |
 |---|---|
-| **X** externe factoren | Vraagfactor, piek bij de uitvoeringsorganisatie, uitval ministerie, extra GPU's, extra modellen. In EMA: `vraagfactor` 0,8-1,4, `piek_uitvoering` 1,0-2,0 (daarboven haalt geen beleid de normen, zie S3 en figuur 13), `uitval_dagen` 0-4 |
+| **X** externe factoren | Vraagfactor, piek bij de uitvoeringsorganisatie, uitval ministerie, extra GPU's, extra modellen. In EMA: `vraagfactor` 0,8-1,4, `piek_uitvoering` 1,0-2,0 (daarboven haalt geen beleid de normen, zie S3), `uitval_dagen` 0-4 |
 | **L** hefbomen | **Headroom** (0/10/20/30%), **batchvenster** (aan/uit), **groottebeleid** (geen / klein eerst / klein eerst + kleine batch direct) |
 | **R** relaties | De regels van de picker in `InferentieNetwerk.step()` |
 | **M** metrics | Zie onder |
@@ -86,13 +86,13 @@ dan de spec). Tarieven zijn demo-aannames uit de CSV.
 | S2 aangifte | Chat uitvoeringsorganisatie x1,5 op werkdagen 08-20 (aangifteperiode) |
 | S3 druk | Alle vraag x2 |
 
-Capaciteitsvraag (geen scenario): hoeveel extra GPU's zijn nodig bij x2,5 zoveel aanvragen? Zie
-`week_13_capaciteit_vraag_x2,5.png` en `resultaten/capaciteit_vraag_x2.5.csv`.
+## Figuren (`figuren/`, horizon een week)
 
-## Figuren (`figuren/`, voor week en maand)
+Begin bij **`OVERZICHT.md`** en **`week_00_OVERZICHT.png`**.
 
 | Nr | Figuur | Vraag die hij beantwoordt |
 |---|---|---|
+| 00 | OVERZICHT | Per scenario: kerncijfers nulmeting → beste, belasting over de week, per organisatie |
 | 01 | Tijdreeks nulmeting vs beste | Hoe verschuift het werk over de dag? |
 | 02 | Bezetting per organisatie | Hoe vol zitten de eigen GPU's van elke organisatie? |
 | 03 | Belasting per organisatie per scenario | Gemiddelde, P95, piek en kwartieren >90% per organisatie |
@@ -101,7 +101,6 @@ Capaciteitsvraag (geen scenario): hoeveel extra GPU's zijn nodig bij x2,5 zoveel
 | 06 | Scorekaart | Alle netwerkmetrics t.o.v. de nulmeting |
 | 07-11 | Duurkromme, afweging, wachttijd, kalender, per dag | Piek, trade-offs, verdelingen |
 | 12 | Kosten per organisatie | Wie betaalt wat, bij wie |
-| 13 | Capaciteit bij vraag x2,5 (alleen week) | Hoeveel GPU's erbij, en bij wie? |
 
 **Beste combinatie** = hoogste totaalscore: gemiddelde geschaalde verbetering t.o.v. de nulmeting over
 P95-belasting, kwartieren >90%, chat, chat gemeenten, kritiek, deadlines, extern en kosten (gelijk gewicht,
