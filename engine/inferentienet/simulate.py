@@ -41,6 +41,7 @@ class Chunk:
     request: Request
     description: str = ""
     attempts: int = 0
+    deadline_s: float | None = None  # team change: absolute deadline (s since the start of the day), planning only
 
 
 @dataclass
@@ -57,6 +58,7 @@ class Job:
     remaining_s: float
     external: bool
     delay_s: float | None = None
+    deadline_s: float | None = None  # team change: absolute deadline (s since the start of the day), planning only
 
 
 @dataclass
@@ -89,6 +91,11 @@ class SimResult:
     site_slots: list[dict]
     ledger: list[LedgerEntry]
     summary: dict = field(default_factory=dict)
+    # Team change (docs/wijzigingen-starter.md), only filled when the variant has a planning section:
+    norms: dict[str, float] = field(default_factory=dict)  # chunk_id -> its own deadline in seconds
+    carried_in: set[str] = field(default_factory=set)  # records of work that arrived on an earlier day
+    carried_out: set[str] = field(default_factory=set)  # records of work that continues the next day
+    carry_out: list[dict] = field(default_factory=list)  # that work, to pass to the next day's run()
 
 
 def _hhmm(slot: int) -> str:
@@ -165,6 +172,10 @@ def make_chunks(rows: list[dict], world: World, chunk_s: float) -> dict[int, lis
             id=row["workload_id"],
         )
         model_class, _ = resolve_model_class(base, world)
+        deadline = None
+        if world.planning is not None:
+            tier = world.policy.tiers[row["tier"]]
+            deadline = world.planning.deadline_s(row["org"], tier, row["task"], row["data_class"])
         work = world.network.default_model(model_class).ref_gpu_seconds(row["tokens_in"], row["tokens_out"])
         n = max(1, min(row["requests"], math.ceil(work / chunk_s)))
         for k in range(n):
@@ -182,10 +193,12 @@ def make_chunks(rows: list[dict], world: World, chunk_s: float) -> dict[int, lis
                 requests=max(1, share_req),
                 model_class=model_class,
                 id=chunk_id,
+                max_delay_s=deadline,
             )
-            arrivals[row["slot"]].append(
-                Chunk(seq, chunk_id, row["workload_id"], row["slot"], request, row["description"])
-            )
+            chunk = Chunk(seq, chunk_id, row["workload_id"], row["slot"], request, row["description"])
+            if deadline is not None:
+                chunk.deadline_s = (row["slot"] + 1) * world.policy.slot_seconds + deadline
+            arrivals[row["slot"]].append(chunk)
             seq += 1
     return arrivals
 
@@ -197,6 +210,7 @@ def run(
     chunk_s: float = 300.0,
     drain_slots: int = 32,
     scenario: dict | None = None,
+    carry_in: list[dict] | None = None,
 ) -> SimResult:
     # Team change (docs/wijzigingen-starter.md): an optional scenario dict, so the year model can run every day
     # of the year with its own overlays. Without it, behaviour is exactly that of the starter.
@@ -213,20 +227,42 @@ def run(
     jobs_by_record: dict[int, Job] = {}
     site_slots: list[dict] = []
     ledger: list[LedgerEntry] = []
+    plan = world.planning
+    norms: dict[str, float] = {}
+    carried_in: set[str] = set()
+
+    def priority_of(job: Job, t: int) -> int:
+        """Queue priority; with planning, work close to its deadline is promoted (team change)."""
+        if (
+            plan is not None
+            and plan.promote_to_priority is not None
+            and job.tier == plan.promote_tier
+            and job.deadline_s is not None
+            and job.deadline_s - t * slot_s <= plan.promote_within_s
+        ):
+            return min(job.priority, plan.promote_to_priority)
+        return job.priority
 
     for t in range(DAY_SLOTS + drain_slots):
         hour = (t % DAY_SLOTS) / 4
+        if carry_in and t == drain_slots:
+            # Work left over from the previous day's run, which already used the first `drain_slots` slots
+            # of this day to drain its queues, joins the queues here (team change, year model).
+            pending.extend(_take_carry_in(carry_in, queues, records, jobs_by_record, norms, carried_in, world))
         snaps: dict[str, SiteSnapshot] = {}
         for site in net.sites.values():
             snap = SiteSnapshot(capacity_s=site.rate(hour, windows.get(site.id, ())) * slot_s)
             for job in queues[site.id]:
-                snap.add(job.priority, job.remaining_s, job.external, job.tier)
+                snap.add(priority_of(job, t), job.remaining_s, job.external, job.tier)
             snaps[site.id] = snap
 
         todo = pending + (arrivals.get(t, []) if t < DAY_SLOTS else [])
         pending = []
         todo.sort(key=lambda c: (pol.tiers[c.request.tier].priority, c.arrival_slot, c.seq))
         for chunk in todo:
+            if chunk.deadline_s is not None:
+                # Time left until the deadline, counted from the end of this slot (team change, planning).
+                chunk.request.max_delay_s = max(0.0, chunk.deadline_s - (t + 1) * slot_s)
             decision = route(chunk.request, snaps, world, mode=mode)
             if decision.outcome == "uitgesteld":
                 chunk.attempts += 1
@@ -253,6 +289,8 @@ def run(
                 reason=decision.steps[-1],
             )
             records.append(record)
+            if chunk.deadline_s is not None:
+                norms[chunk.chunk_id] = chunk.deadline_s - (chunk.arrival_slot + 1) * slot_s
             if not decision.placed:
                 continue
             tier = pol.tiers[chunk.request.tier]
@@ -269,10 +307,11 @@ def run(
                 work_s=decision.work_s,
                 remaining_s=decision.work_s,
                 external=external,
+                deadline_s=chunk.deadline_s,
             )
             queues[decision.site].append(job)
             jobs_by_record[len(records) - 1] = job
-            snaps[decision.site].add(tier.priority, decision.work_s, external, tier.id)
+            snaps[decision.site].add(priority_of(job, t), decision.work_s, external, tier.id)
             if external:
                 site = net.sites[decision.site]
                 ledger.append(
@@ -284,7 +323,7 @@ def run(
         for site in net.sites.values():
             capacity = snaps[site.id].capacity_s
             rate = capacity / slot_s if capacity else 0.0
-            queue = sorted(queues[site.id], key=lambda j: (j.priority, j.arrival_slot, j.seq))
+            queue = sorted(queues[site.id], key=lambda j: (priority_of(j, t), j.arrival_slot, j.seq))
             used = external_used = 0.0
             for job in queue:
                 if used >= capacity:
@@ -316,6 +355,12 @@ def run(
 
     for index, job in jobs_by_record.items():
         records[index].realized_delay_s = job.delay_s
+    carry_out: list[dict] = []
+    carried_out: set[str] = set()
+    if plan is not None and plan.carry_over_tiers:
+        carry_out, carried_out, pending = _make_carry_out(
+            scenario.get("id", scenario_id), plan.carry_over_tiers, records, jobs_by_record, pending, norms
+        )
     for chunk in pending:
         records.append(
             Record(
@@ -340,8 +385,96 @@ def run(
             )
         )
     result = SimResult(scenario_id, mode, records, site_slots, ledger)
+    result.norms, result.carried_in, result.carried_out, result.carry_out = norms, carried_in, carried_out, carry_out
     result.summary = summarise(result, world)
     return result
+
+
+# --- Team change (docs/wijzigingen-starter.md): carrying work over to the next day ---------------------------
+# Used by the year model when a variant sets planning.carry_over_tiers. Work in those tiers that is still
+# queued (or still deferred) at the end of the run is not written off but handed to the next day's run.
+
+
+def _carry_id(scenario_id: str, chunk_id: str) -> str:
+    return chunk_id if ":" in chunk_id else f"{scenario_id}:{chunk_id}"
+
+
+def _make_carry_out(
+    scenario_id: str,
+    tiers: tuple[str, ...],
+    records: list[Record],
+    jobs_by_record: dict[int, Job],
+    pending: list[Chunk],
+    norms: dict[str, float],
+) -> tuple[list[dict], set[str], list[Chunk]]:
+    out: list[dict] = []
+    carried: set[str] = set()
+    for index, job in jobs_by_record.items():
+        if job.remaining_s <= 0 or job.tier not in tiers:
+            continue
+        record = records[index]
+        carried.add(record.chunk_id)
+        new_id = _carry_id(scenario_id, record.chunk_id)
+        out.append(
+            {
+                "kind": "job",
+                "record": asdict(record) | {"chunk_id": new_id},
+                "job": asdict(job) | {"chunk_id": new_id},
+                "norm_s": norms.get(record.chunk_id),
+            }
+        )
+    keep: list[Chunk] = []
+    for chunk in pending:
+        if chunk.request.tier not in tiers:
+            keep.append(chunk)
+            continue
+        new_id = _carry_id(scenario_id, chunk.chunk_id)
+        out.append(
+            {
+                "kind": "chunk",
+                "chunk": asdict(chunk) | {"chunk_id": new_id},
+                "request": asdict(chunk.request) | {"id": new_id},
+                "norm_s": norms.get(chunk.chunk_id),
+            }
+        )
+    return out, carried, keep
+
+
+def _take_carry_in(
+    carry_in: list[dict],
+    queues: dict[str, list[Job]],
+    records: list[Record],
+    jobs_by_record: dict[int, Job],
+    norms: dict[str, float],
+    carried_in: set[str],
+    world: World,
+) -> list[Chunk]:
+    """Put yesterday's leftover work in today's queues; times shift back by one day."""
+    day_s = DAY_SLOTS * world.policy.slot_seconds
+    chunks: list[Chunk] = []
+    for item in carry_in:
+        if item["kind"] == "job":
+            job = Job(**item["job"])
+            job.arrival_slot -= DAY_SLOTS
+            if job.deadline_s is not None:
+                job.deadline_s -= day_s
+            record = Record(**item["record"])
+            record.arrival_slot -= DAY_SLOTS
+            record.routed_slot -= DAY_SLOTS
+            queues[job.site].append(job)
+            records.append(record)
+            jobs_by_record[len(records) - 1] = job
+            carried_in.add(record.chunk_id)
+        else:
+            c = item["chunk"]
+            request = Request(**item["request"])
+            deadline = c["deadline_s"] - day_s if c["deadline_s"] is not None else None
+            chunk = Chunk(c["seq"], c["chunk_id"], c["workload_id"], c["arrival_slot"] - DAY_SLOTS, request,
+                          c["description"], c["attempts"], deadline)
+            chunks.append(chunk)
+        if item.get("norm_s") is not None:
+            norms[item["record"]["chunk_id"] if item["kind"] == "job" else item["chunk"]["chunk_id"]] = item["norm_s"]
+    return chunks
 
 
 def _weighted_mean(pairs: list[tuple[float, float]]) -> float | None:
@@ -358,18 +491,30 @@ def _p95(values: list[float]) -> float | None:
 
 def summarise(result: SimResult, world: World) -> dict:
     pol, net = world.policy, world.network
-    placed = [r for r in result.records if r.site]
-    finished = [r for r in placed if r.realized_delay_s is not None]
+
+    def norm(r: Record) -> float:
+        return result.norms.get(r.chunk_id, pol.tiers[r.tier].max_delay_s)
+
+    # Team change (docs/wijzigingen-starter.md): with carry-over a record can belong to work that arrived on an
+    # earlier day (carried_in) or that continues tomorrow (carried_out). Demand and routing count work on the day
+    # it is routed; delay, norm and 'unfinished' count it on the day it is settled. Without planning both lists
+    # are simply all records, as in the starter.
+    routed_recs = [r for r in result.records if r.chunk_id not in result.carried_in]
+    judged_recs = [r for r in result.records if r.chunk_id not in result.carried_out]
+    placed = [r for r in routed_recs if r.site]
+    finished = [r for r in judged_recs if r.site and r.realized_delay_s is not None]
 
     org_tier: dict[str, dict] = {}
     for org in net.organisations:
         for tier in pol.tiers.values():
-            rs = [r for r in result.records if r.org == org and r.tier == tier.id]
-            if not rs:
+            rs = [r for r in routed_recs if r.org == org and r.tier == tier.id]
+            js = [r for r in judged_recs if r.org == org and r.tier == tier.id]
+            if not rs and not js:
                 continue
-            done = [r for r in rs if r.site and r.realized_delay_s is not None]
+            done = [r for r in js if r.site and r.realized_delay_s is not None]
             work = sum(r.work_s for r in rs if r.site)
-            within = sum(r.work_s for r in done if r.realized_delay_s <= tier.max_delay_s)
+            judged_work = sum(r.work_s for r in js if r.site)
+            within = sum(r.work_s for r in done if r.realized_delay_s <= norm(r))
             outcome_work = defaultdict(float)
             for r in rs:
                 if r.site:
@@ -381,14 +526,14 @@ def summarise(result: SimResult, world: World) -> dict:
                 "gpu_hours_ref": round(work / 3600, 3),
                 "mean_delay_s": round(mean, 1) if mean is not None else None,
                 "p95_delay_s": round(p95, 1) if p95 is not None else None,
-                "within_norm_share": round(within / work, 4) if work else None,
+                "within_norm_share": round(within / judged_work, 4) if judged_work else None,
                 "work_share": {k: round(v / work, 4) for k, v in sorted(outcome_work.items())}
                 if work
                 else {},
                 "deferred_chunks": sum(1 for r in rs if r.deferrals > 0),
                 "refused_chunks": sum(1 for r in rs if r.outcome == "geweigerd"),
                 "unfinished_chunks": sum(
-                    1 for r in rs if r.outcome == "uitgesteld" or (r.site and r.realized_delay_s is None)
+                    1 for r in js if r.outcome == "uitgesteld" or (r.site and r.realized_delay_s is None)
                 ),
             }
 
@@ -409,7 +554,7 @@ def summarise(result: SimResult, world: World) -> dict:
         ]
         own_mean = _weighted_mean([(r.realized_delay_s, r.work_s) for r in own])
         own_work = sum(r.work_s for r in own)
-        own_within = sum(r.work_s for r in own if r.realized_delay_s <= pol.tiers[r.tier].max_delay_s)
+        own_within = sum(r.work_s for r in own if r.realized_delay_s <= norm(r))
         sites[site.id] = {
             "utilisation": round(served_day / capacity, 4) if capacity else None,
             "external_share": round(external / served, 4) if served else None,
@@ -420,26 +565,30 @@ def summarise(result: SimResult, world: World) -> dict:
 
     total_work = sum(r.work_s for r in placed)
     migrated = [r for r in placed if r.outcome != "lokaal"]
+    judged_work = sum(r.work_s for r in judged_recs if r.site)
     within_total = 0.0
     for r in finished:
-        if r.realized_delay_s <= pol.tiers[r.tier].max_delay_s:
+        if r.realized_delay_s <= norm(r):
             within_total += r.work_s
     mean_all = _weighted_mean([(r.realized_delay_s, r.work_s) for r in finished])
     totals = {
-        "chunks": len(result.records),
+        "chunks": len(routed_recs),
         "gpu_hours_ref": round(total_work / 3600, 3),
         "migrated_chunks": len(migrated),
         "migrated_work_share": round(sum(r.work_s for r in migrated) / total_work, 4) if total_work else 0.0,
         "mean_delay_s": round(mean_all, 1) if mean_all is not None else None,
-        "within_norm_share": round(within_total / total_work, 4) if total_work else None,
-        "deferred_chunks": sum(1 for r in result.records if r.deferrals > 0),
-        "refused_chunks": sum(1 for r in result.records if r.outcome == "geweigerd"),
+        "within_norm_share": round(within_total / judged_work, 4) if judged_work else None,
+        "deferred_chunks": sum(1 for r in routed_recs if r.deferrals > 0),
+        "refused_chunks": sum(1 for r in routed_recs if r.outcome == "geweigerd"),
         "unfinished_chunks": sum(
-            1 for r in result.records if r.outcome == "uitgesteld" or (r.site and r.realized_delay_s is None)
+            1 for r in judged_recs if r.outcome == "uitgesteld" or (r.site and r.realized_delay_s is None)
         ),
         "federation_eur": round(sum(e.amount_eur for e in result.ledger if e.relation == "federatie"), 2),
         "external_eur": round(sum(e.amount_eur for e in result.ledger if e.relation != "federatie"), 2),
     }
+    if world.planning is not None:
+        totals["carried_in_chunks"] = len(result.carried_in)
+        totals["carried_out_chunks"] = len(result.carry_out)
     return {
         "scenario": result.scenario,
         "mode": result.mode,

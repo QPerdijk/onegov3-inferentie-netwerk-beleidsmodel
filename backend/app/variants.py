@@ -12,7 +12,7 @@ from pathlib import Path
 from typing import Any
 
 from inferentienet import catalog
-from inferentienet.model import World, build_network, build_policy, cross_check
+from inferentienet.model import World, build_network, build_planning, build_policy, cross_check
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 VARIANTS_DIR = REPO_ROOT / "config" / "variants"
@@ -62,7 +62,7 @@ def list_variants() -> list[dict]:
                 "id": vid,
                 "name": raw.get("name", vid),
                 "description": raw.get("description", ""),
-                "changes": {k: raw[k] for k in ("network", "policy") if k in raw},
+                "changes": {k: raw[k] for k in ("network", "policy", "planning") if k in raw},
             }
         )
     return items
@@ -72,6 +72,7 @@ def list_variants() -> list[dict]:
 def _load(variant: str) -> tuple[dict, dict, World]:
     network_raw = catalog.load("network")
     policy_raw = catalog.load("policy")
+    planning_raw = None
     if variant != BASE_ID:
         files = _variant_files()
         if variant not in files:
@@ -80,13 +81,29 @@ def _load(variant: str) -> tuple[dict, dict, World]:
         overlay = catalog.load_yaml(files[variant]) or {}
         network_raw = merge(network_raw, overlay.get("network", {}))
         policy_raw = merge(policy_raw, overlay.get("policy", {}))
+        planning_raw = overlay.get("planning")
         errors = catalog.validate("network", network_raw) + catalog.validate("policy", policy_raw)
         if errors:
             raise VariantError(f"variant {variant!r} is invalid:\n  " + "\n  ".join(errors))
     errors = cross_check(network_raw, policy_raw)
     if errors:
         raise VariantError(f"variant {variant!r} is inconsistent:\n  " + "\n  ".join(errors))
-    return network_raw, policy_raw, World(build_network(network_raw), build_policy(policy_raw))
+    policy = build_policy(policy_raw)
+    try:
+        planning = build_planning(planning_raw, policy)
+    except (KeyError, TypeError, ValueError) as exc:
+        raise VariantError(f"variant {variant!r}: invalid planning section: {exc}") from exc
+    return network_raw, policy_raw, World(build_network(network_raw), policy, planning)
+
+
+def planning_raw(variant: str) -> dict | None:
+    """The optional planning section of a variant (batch deadlines, promotion, carry-over), as written."""
+    if variant == BASE_ID:
+        return None
+    files = _variant_files()
+    if variant not in files:
+        return None
+    return (catalog.load_yaml(files[variant]) or {}).get("planning")
 
 
 def load_variant(variant: str = BASE_ID) -> tuple[dict, dict, World]:

@@ -33,7 +33,7 @@ from pathlib import Path
 import yaml
 from inferentienet.simulate import run
 
-from .variants import load_variant
+from .variants import load_variant, planning_raw
 
 ROOT = Path(__file__).resolve().parents[2]
 CONFIG_PATH = ROOT / "config" / "jaar.yaml"
@@ -177,9 +177,13 @@ def overlays_for(plan: dict) -> list[dict]:
 # --- simulatie ------------------------------------------------------------------------------------------
 
 
-def _simulate_day(args: tuple[str, str, dict]) -> dict:
-    """Eén dag simuleren. Draait in een apart proces; alleen eenvoudige gegevens gaan heen en weer."""
-    variant, mode, plan = args
+def _simulate_day(args: tuple) -> dict:
+    """Eén dag simuleren. Draait in een apart proces; alleen eenvoudige gegevens gaan heen en weer.
+
+    args = (variant, mode, plan) of (variant, mode, plan, carry_in): carry_in is het werk dat de vorige dag
+    doorschoof (alleen bij een variant met planning.carry_over_tiers)."""
+    variant, mode, plan = args[:3]
+    carry_in = args[3] if len(args) > 3 else None
     _, _, world = load_variant(variant)
     scenario = {
         "id": f"jaar-{plan['date']}",
@@ -188,7 +192,7 @@ def _simulate_day(args: tuple[str, str, dict]) -> dict:
         "demand": "demand/werkdag.csv",
         "overlays": overlays_for(plan),
     }
-    result = run(world, scenario["id"], mode, scenario=scenario)
+    result = run(world, scenario["id"], mode, scenario=scenario, carry_in=carry_in)
     s = result.summary
     demand: dict[str, float] = defaultdict(float)
     for key, v in s["org_tier"].items():
@@ -206,8 +210,12 @@ def _simulate_day(args: tuple[str, str, dict]) -> dict:
         "external_eur": t["external_eur"],
         "deferred_chunks": t["deferred_chunks"],
         "unfinished_chunks": t["unfinished_chunks"],
+        "carried_in_chunks": t.get("carried_in_chunks", 0),
+        "carried_out_chunks": t.get("carried_out_chunks", 0),
+        "_carry_out": result.carry_out,
         "org_tier": {
-            k: {"gpu_hours": v["gpu_hours_ref"], "mean_delay_s": v["mean_delay_s"], "within_norm_share": v["within_norm_share"]}
+            k: {"gpu_hours": v["gpu_hours_ref"], "mean_delay_s": v["mean_delay_s"], "within_norm_share": v["within_norm_share"],
+                "unfinished_chunks": v["unfinished_chunks"]}
             for k, v in s["org_tier"].items()
         },
         "sites": {
@@ -234,6 +242,7 @@ def _aggregate(rows: list[dict]) -> dict:
             "gpu_hours": round(sum(x["gpu_hours"] for x in sub), 2),
             "mean_delay_s": _weighted(sub, "mean_delay_s", "gpu_hours_w"),
             "within_norm_share": _weighted(sub, "within_norm_share", "gpu_hours_w"),
+            "unfinished_chunks": sum(x.get("unfinished_chunks", 0) for x in sub),
         }
     return {
         "days": len(rows),
@@ -247,6 +256,8 @@ def _aggregate(rows: list[dict]) -> dict:
         "deferred_chunks": sum(r["deferred_chunks"] for r in rows),
         "unfinished_chunks": sum(r["unfinished_chunks"] for r in rows),
         "days_with_unfinished": sum(1 for r in rows if r["unfinished_chunks"]),
+        "carried_out_chunks": sum(r.get("carried_out_chunks", 0) for r in rows),
+        "days_with_carry_out": sum(1 for r in rows if r.get("carried_out_chunks")),
         "net_eur": {o: round(sum(r["net_eur"].get(o, 0.0) for r in rows), 2) for o in orgs},
         "org_tier": org_tier,
     }
@@ -254,10 +265,8 @@ def _aggregate(rows: list[dict]) -> dict:
 
 def _cache_key(variant: str, mode: str, cfg_text: str) -> str:
     network_raw, policy_raw, _ = load_variant(variant)
-    engine = (ROOT / "engine" / "inferentienet" / "simulate.py").read_bytes() + (
-        ROOT / "engine" / "inferentienet" / "router.py"
-    ).read_bytes()
-    blob = json.dumps([variant, mode, cfg_text, network_raw, policy_raw], sort_keys=True).encode() + engine
+    engine = b"".join((ROOT / "engine" / "inferentienet" / f).read_bytes() for f in ("simulate.py", "router.py", "model.py"))
+    blob = json.dumps([variant, mode, cfg_text, network_raw, policy_raw, planning_raw(variant)], sort_keys=True).encode() + engine
     return hashlib.sha256(blob + (ROOT / "backend" / "app" / "year.py").read_bytes()).hexdigest()[:16]
 
 
@@ -281,6 +290,14 @@ def run_year(variant: str = "basis", mode: str = "coordinated", workers: int | N
         jobs = [(variant, mode, p) for p in plans]
         with ProcessPoolExecutor(max_workers=workers or os.cpu_count()) as pool:
             rows = list(pool.map(_simulate_day, jobs, chunksize=8))
+        # Doorschuiven (alleen bij een variant met planning.carry_over_tiers): een dag die werk van de vorige
+        # dag erft, wordt opnieuw gerekend, in volgorde. Een dag zonder geërfd werk klopt al uit de eerste ronde.
+        for i in range(1, len(rows)):
+            if rows[i - 1]["_carry_out"]:
+                rows[i] = _simulate_day((variant, mode, plans[i], rows[i - 1]["_carry_out"]))
+        left_at_year_end = len(rows[-1]["_carry_out"]) if rows else 0
+        for r in rows:
+            r.pop("_carry_out", None)
         months = []
         for m in range(1, 13):
             sub = [r for r in rows if int(r["date"][5:7]) == m]
@@ -294,7 +311,8 @@ def run_year(variant: str = "basis", mode: str = "coordinated", workers: int | N
             "holidays": {d.isoformat(): n for d, n in holidays(year).items() if n in cfg["holidays"]},
             "days": rows,
             "months": months,
-            "total": _aggregate(rows),
+            "total": _aggregate(rows) | {"left_at_year_end_chunks": left_at_year_end},
+            "planning": planning_raw(variant),
             "simulated": "Alles is gesimuleerd: fictieve organisaties, capaciteit en vraag; de factoren zijn aannames.",
         }
         CACHE_DIR.mkdir(parents=True, exist_ok=True)

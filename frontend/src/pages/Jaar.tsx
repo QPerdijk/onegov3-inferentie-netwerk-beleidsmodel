@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { Area, CartesianGrid, ComposedChart, Legend, Line, LineChart, ReferenceArea, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { yearApi, type YearDay, type YearEvent, type YearResult } from "../api";
+import { PlanningRules, VariantComparison } from "./JaarVergelijking";
 import { CHART, Card, ErrorBox, Loading, Pill, Stat, eur, nf, pct, seconds, siteColor, useApp } from "../ui";
 
 type Mode = "naive" | "coordinated";
@@ -22,6 +23,14 @@ export default function Jaar() {
   const [mode, setMode] = useState<Mode>("coordinated");
   const [data, setData] = useState<YearResult | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [base, setBase] = useState<YearResult | null>(null);
+
+  useEffect(() => {
+    // Bij een andere variant dan basis: ook het basisbeleid ophalen om te vergelijken.
+    setBase(null);
+    if (variant === "basis") return;
+    yearApi.run("basis", mode).then(setBase).catch(() => setBase(null));
+  }, [variant, mode]);
 
   useEffect(() => {
     setData(null);
@@ -101,7 +110,19 @@ export default function Jaar() {
             <Stat label="Verrekend binnen federatie" value={eur(t.federation_eur, 0)} />
             <Stat label="Betaald buiten overheid" value={eur(t.external_eur, 0)} />
             <Stat label="Dagen met werk dat niet klaar kwam" value={t.days_with_unfinished} tone={t.days_with_unfinished ? "bad" : undefined} hint={`${nf(0).format(t.unfinished_chunks)} stukjes werk`} />
+            {data.planning?.carry_over_tiers?.length ? (
+              <Stat label="Dagen waarop batch doorschoof" value={t.days_with_carry_out ?? 0} hint={`${nf(0).format(t.carried_out_chunks ?? 0)} stukjes naar de volgende dag`} />
+            ) : null}
           </div>
+
+          {base && <VariantComparison base={base} cur={data} />}
+          {data.planning && <PlanningRules planning={data.planning} orgName={orgName} />}
+          {variant === "basis" && (
+            <p className="note">
+              Kies bovenaan de variant <strong>batchplanning</strong> of <strong>batchplanning-voorrang</strong> om te zien wat een deadline
+              per batchopdracht en doorschuiven naar de volgende dag doen, vergeleken met dit basisbeleid.
+            </p>
+          )}
 
           <Card title="Vraag per dag" subtitle="Rekenwerk per dag per organisatie, gestapeld, in referentie-GPU-uren. Witte lijn: capaciteit van de vier overheidslocaties samen. Gekleurde banden: pieken uit config/jaar.yaml.">
             <div style={{ height: 320 }}>

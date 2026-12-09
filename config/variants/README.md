@@ -16,6 +16,19 @@ network:                    # optioneel: wijzigingen op network.yaml
       gpus: 4
 ```
 
+Een variant mag ook een sectie `planning` hebben, voor batchwerk: een deadline per soort opdracht, een plafond, voorrang als de deadline nadert, en doorschuiven naar de volgende dag. Die sectie staat los van `policy.yaml` en wordt gecontroleerd bij het laden. Zie `batchplanning.yaml` voor een voorbeeld met uitleg, en [docs/BATCHPLANNING.md](../../docs/BATCHPLANNING.md).
+
+```yaml
+planning:
+  deadlines:                # de eerste regel die past, geldt; anders de norm van de tier
+    - {org: gemeenten, tier: batch, task: classificeren, max_delay_h: 72}
+  max_delay_cap:            # nooit langer dan dit
+    - {tier: batch, max_delay_h: 120}
+  promotion:                # optioneel: voorrang als de deadline nadert
+    {tier: batch, within_h: 1, to_tier: interactief}
+  carry_over_tiers: [batch] # niet klaar na de nacht: door naar de volgende dag
+```
+
 Regels voor samenvoegen: mappings worden diep samengevoegd, lijsten van items met een `id` worden per `id` samengevoegd (een nieuw `id` wordt toegevoegd), andere lijsten worden vervangen. Het resultaat wordt gecontroleerd tegen `data/schemas/`, net als de basisbestanden.
 
 Alles is fictief en gesimuleerd.

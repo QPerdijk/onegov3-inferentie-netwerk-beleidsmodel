@@ -16,7 +16,7 @@ import argparse
 import json
 import sys
 from collections.abc import Iterable
-from dataclasses import asdict, dataclass, field
+from dataclasses import asdict, dataclass, field, replace
 
 from .model import RELATION_PATH, Coordination, Site, Tier, Window, World, load_world
 
@@ -36,6 +36,9 @@ class Request:
     requests: int = 1
     model_class: str | None = None
     id: str = ""
+    # Team change (docs/wijzigingen-starter.md): an optional deadline for this request, in seconds after the
+    # slot in which it arrives. It replaces the norm of the tier for this request only. None = tier norm.
+    max_delay_s: float | None = None
 
 
 @dataclass
@@ -216,6 +219,8 @@ def route(
     if req.data_class not in pol.data_classes:
         raise RoutingError(f"unknown data class {req.data_class!r}")
     tier = pol.tiers[req.tier]
+    if req.max_delay_s is not None:
+        tier = replace(tier, max_delay_s=req.max_delay_s)
     coord = pol.coordination
     mode = mode or coord.mode
     if mode not in ("naive", "coordinated"):
@@ -228,6 +233,11 @@ def route(
         f"task '{req.task}'.",
         f"Model: {why}.",
     ]
+    if req.max_delay_s is not None:
+        steps.append(
+            f"Deadline given with the request: {req.max_delay_s / 3600:.1f} h "
+            f"(norm of tier '{tier.id}' is {pol.tiers[req.tier].max_delay_s / 3600:.1f} h)."
+        )
 
     candidates: list[Candidate] = []
     for site in net.sites.values():

@@ -39,10 +39,45 @@ De rekenmotor in `engine/` is overgenomen uit de starter-repo (`docs/challenge/t
 
 **Resultaat.** Zonder het argument rekent de simulator precies als de starter: alle bestaande tests slagen, en een gewone dinsdag in het jaarmodel zonder groei en zonder gebeurtenissen geeft exact de uitkomst van het scenario `werkdag` (test in `backend/tests/test_api.py`).
 
-## Wat bewust hetzelfde bleef
+## 4. Batchplanning: deadline per opdracht, voorrang en doorschuiven (optioneel)
+
+**Wat er ontbrak.** Batch had één norm van 8 uur voor alles, en werk dat na de nacht niet klaar was, verdween. Zie [BATCHPLANNING.md](BATCHPLANNING.md) voor de afweging.
+
+**Wat we veranderden.** Een beleidsvariant mag een sectie `planning` hebben (`config/variants/batchplanning*.yaml`). Alleen dan:
+- `model.py`: `Planning` en `build_planning()`. `World` heeft een optioneel veld `planning`.
+- `router.py`: `Request` heeft een optioneel veld `max_delay_s`, de deadline van die aanvraag. Die vervangt de norm van de tier, alleen voor die aanvraag.
+- `simulate.py`: elk stukje werk krijgt zijn deadline. Batch die zijn deadline nadert, kan voorrang krijgen. Werk dat na de nacht niet klaar is, gaat als `carry_out` naar de volgende dag (`run(..., carry_in=...)`). De samenvatting telt vraag op de dag van aankomst en wachttijd op de dag dat het werk klaar is.
+
+**Resultaat.** Zonder `planning` rekent alles precies als de starter. Alle scenario's van de starter geven in beide standen dezelfde samenvatting en dezelfde beslissingen als vóór de wijziging. Alle bestaande tests slagen; drie nieuwe tests staan in `backend/tests/test_api.py`.
+
+## 5. Zelfstandig Mesa-ABM naast de startermotor
+
+Op teamverzoek is een ABM toegevoegd in `abm/`, met drie Python-hoofdbestanden: `agents.py`, `model.py`
+en `model_run.py`, een README en twee zelfstandige CSV's. De netwerk- en vraagdata, jaarfactoren en
+batchdeadlines zijn als invoer overgenomen in `aanbieders.csv` en `vraag.csv`. De runtime leest geen
+bestanden buiten die map. `scripts/export-abm-inputs.py` documenteert de herhaalbare historische omzetting.
+De README en de CSV-velden source/fact/assumption benoemen de precieze herkomst en ontbrekende data.
+
+De ABM-router, uurwachtrijen en verrekening zijn nieuw geschreven. Er zijn vier overheidsrollen en twee
+typen externe aanbieders: onderzoek en commercieel. De uurstap blijft behouden op expliciet verzoek
+van Bruce. Intern zijn werk en tijd GPU-seconden/seconden. Publieke en onderzoeksaanbieders rekenen
+vaste en variabele kosten zonder marge toe; commerciële facturen zijn aparte externe kosten.
+De aanvankelijk door de agent bedachte schaarsteopslag, machtskorting en kooplimieten zijn op verzoek
+van Bruce verwijderd. Nieuwe demo-kostprijzen zijn herkenbaar als aannames gelabeld.
+
+Deelplafonds zijn harde maxima; eigen en extern werk gebruiken dezelfde capaciteit. De oude
+switchingtol en solidariteitsreserve zijn niet overgenomen. Werk blijft over dagen bewaard. De code
+heeft uitgebreid commentaar, docstrings en gedragscontroles in `tests/test_abm.py`. De to-do voor betere
+deadlinebewuste routering blijft open. De nieuwe uitvoer is schema 3 met expliciete secondevelden.
+
+Er is voor dit ABM niets gewijzigd in `engine/`, `data/`, `gateways/` of `docs/challenge/`. De bestaande
+frontend en API blijven de eerdere motor gebruiken. Gatewaypaden in het ABM zijn gesimuleerd, zonder
+HTTP- of modelaanroepen. Zie [../abm/README.md](../abm/README.md) voor de volledige regels en beperkingen.
+
+## Wat bewust hetzelfde bleef in de bestaande startermotor
 
 - **Achterwaarts compatibel.** Een getal bij `/admin/load` betekent net als vroeger: belasting met de hoogste prioriteit. Een status zonder `load_by_tier`, van een gateway die nog niet is bijgewerkt, wordt gelezen zoals de starter dat deed. Zo kan een federatie leden stap voor stap bijwerken.
-- **Router, verrekening en markt** zijn niet veranderd. De simulator kreeg alleen het optionele argument uit punt 3; de rekenregels zijn gelijk.
+- **Verrekening en markt** zijn niet veranderd. Router en simulator kregen alleen de optionele uitbreidingen uit punt 3 en 4; zonder die opties zijn de rekenregels gelijk.
 - **De zes demostappen op de pagina Gateways** geven precies dezelfde uitkomsten als met de originele code. Dat hebben we gecontroleerd door ze naast elkaar te draaien.
 
 ## Tests

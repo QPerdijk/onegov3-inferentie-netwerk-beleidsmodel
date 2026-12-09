@@ -1,5 +1,5 @@
 // Shared look: colours, number formats, labels and small components.
-import { createContext, useContext, type ReactNode } from "react";
+import { createContext, useContext, useState, type ReactNode } from "react";
 import type { Catalog } from "./api";
 
 // Categorical colours per site, in a fixed order, validated for colour-vision deficiency on the dark card
@@ -76,13 +76,13 @@ export function useApp(): AppState {
   return ctx;
 }
 
-export function Card({ title, subtitle, children, actions }: { title?: string; subtitle?: string; children: ReactNode; actions?: ReactNode }) {
+export function Card({ title, subtitle, children, actions, info }: { title?: ReactNode; subtitle?: ReactNode; children: ReactNode; actions?: ReactNode; info?: ReactNode }) {
   return (
     <section className="card">
       {(title || actions) && (
         <header className="card-head">
           <div>
-            {title && <h2>{title}</h2>}
+            {title && <h2>{title}{info && <Info>{info}</Info>}</h2>}
             {subtitle && <p className="muted">{subtitle}</p>}
           </div>
           {actions}
@@ -99,21 +99,23 @@ export function Kpi({
   label,
   badge,
   foot,
+  info,
 }: {
   icon: IconName;
   value: ReactNode;
   label: string;
   badge?: ReactNode;
   foot?: ReactNode;
+  info?: ReactNode;
 }) {
   return (
     <section className="kpi">
       <div className="kpi-top">
-        <div className="kpi-icon"><Icon name={icon} size={22} /></div>
-        {badge}
+        <span className="kpi-icon"><Icon name={icon} size={16} /></span>
+        <span className="kpi-label">{label}{info && <Info>{info}</Info>}</span>
+        {badge && <span className="kpi-badge">{badge}</span>}
       </div>
       <div className="kpi-value">{value}</div>
-      <div className="kpi-label">{label}</div>
       {foot && <div className="kpi-foot">{foot}</div>}
     </section>
   );
@@ -183,4 +185,162 @@ export function ErrorBox({ error }: { error: string | null }) {
 
 export function Loading({ text = "Laden…" }: { text?: string }) {
   return <div className="loading">{text}</div>;
+}
+
+// ---------- Calm-dashboard building blocks ----------
+
+// Small (i) next to a term; the explanation appears on hover or keyboard focus.
+export function Info({ children }: { children: ReactNode }) {
+  return (
+    <span className="info" tabIndex={0} aria-label="Uitleg">
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} aria-hidden="true">
+        <circle cx="12" cy="12" r="9" />
+        <path d="M12 11v5M12 8h.01" strokeLinecap="round" />
+      </svg>
+      <span className="info-pop" role="tooltip">{children}</span>
+    </span>
+  );
+}
+
+// Page header: the one question this page answers, with the controls beside it.
+export function PageIntro({ question, children, controls }: { question: ReactNode; children?: ReactNode; controls?: ReactNode }) {
+  return (
+    <section className="page-intro">
+      <div className="page-intro-text">
+        <h2>{question}</h2>
+        {children && <p>{children}</p>}
+      </div>
+      {controls && <div className="page-intro-controls">{controls}</div>}
+    </section>
+  );
+}
+
+export function Field({ label, children, info }: { label: string; children: ReactNode; info?: ReactNode }) {
+  return (
+    <div className="field">
+      <label>{label}{info && <Info>{info}</Info>}</label>
+      {children}
+    </div>
+  );
+}
+
+export function Segmented<T extends string>({ value, options, onChange }: { value: T; options: { id: T; label: string }[]; onChange: (v: T) => void }) {
+  return (
+    <div className="segmented" role="tablist">
+      {options.map((o) => (
+        <button key={o.id} role="tab" aria-selected={value === o.id} className={value === o.id ? "on" : ""} onClick={() => onChange(o.id)}>
+          {o.label}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+// Underlined tabs inside a card; only the active panel is rendered.
+export function Tabs<T extends string>({ tabs, value, onChange }: { tabs: { id: T; label: string; count?: number }[]; value: T; onChange: (v: T) => void }) {
+  return (
+    <div className="tabs" role="tablist">
+      {tabs.map((t) => (
+        <button key={t.id} role="tab" aria-selected={value === t.id} className={value === t.id ? "on" : ""} onClick={() => onChange(t.id)}>
+          {t.label}
+          {t.count !== undefined && <span className="tab-count">{t.count}</span>}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+// Reference material stays closed until someone asks for it.
+export function Details({ summary, children, open }: { summary: ReactNode; children: ReactNode; open?: boolean }) {
+  return (
+    <details className="details" open={open}>
+      <summary>
+        <svg className="chev" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} aria-hidden="true"><path d="M9 6l6 6-6 6" strokeLinecap="round" strokeLinejoin="round" /></svg>
+        {summary}
+      </summary>
+      <div className="details-body">{children}</div>
+    </details>
+  );
+}
+
+export function Takeaway({ children }: { children: ReactNode }) {
+  return (
+    <div className="takeaway">
+      <Icon name="bolt" size={16} />
+      <div><strong>Wat zie je?</strong> {children}</div>
+    </div>
+  );
+}
+
+// Hover highlight shared by a legend and its chart: the hovered series stays, the rest fades.
+export function useHighlight() {
+  const [active, setActive] = useState<string | null>(null);
+  return {
+    active,
+    set: setActive,
+    opacity: (key: string) => (active === null || active === key ? 1 : 0.15),
+  };
+}
+
+export function HoverLegend({ items, hl }: { items: { key: string; label: string; color: string; dashed?: boolean }[]; hl: ReturnType<typeof useHighlight> }) {
+  return (
+    <div className="legend interactive" onMouseLeave={() => hl.set(null)}>
+      {items.map((it) => (
+        <button
+          key={it.key}
+          type="button"
+          className={hl.active && hl.active !== it.key ? "dim" : ""}
+          onMouseEnter={() => hl.set(it.key)}
+          onFocus={() => hl.set(it.key)}
+          onBlur={() => hl.set(null)}
+        >
+          <i style={it.dashed ? { background: "transparent", border: `1.5px dashed ${it.color}` } : { background: it.color }} />
+          {it.label}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+// Custom recharts tooltip: a title, one row per series sorted by value, optional note.
+type TipRow = { name?: string | number; value?: unknown; color?: string; dataKey?: unknown; payload?: Record<string, unknown> };
+export function ChartTip({
+  active,
+  payload,
+  label,
+  labelFmt,
+  name,
+  value,
+  note,
+  sort = true,
+}: {
+  active?: boolean;
+  payload?: TipRow[];
+  label?: unknown;
+  labelFmt?: (l: unknown) => ReactNode;
+  name?: (key: string) => string;
+  value?: (v: number, key: string) => string;
+  note?: (row: Record<string, unknown> | undefined) => ReactNode;
+  sort?: boolean;
+}) {
+  if (!active || !payload?.length) return null;
+  const rows = payload.filter((p) => p.value !== null && p.value !== undefined);
+  if (sort) rows.sort((a, b) => Number(b.value) - Number(a.value));
+  const extra = note?.(payload[0]?.payload);
+  return (
+    <div className="chart-tip">
+      <div className="chart-tip-title">{labelFmt ? labelFmt(label) : String(label ?? "")}</div>
+      {rows.map((r) => {
+        const key = String(r.dataKey ?? r.name);
+        return (
+          <div key={key} className="chart-tip-row">
+            <i style={{ background: r.color }} />
+            <span>{name ? name(key) : String(r.name)}</span>
+            <strong>{value ? value(Number(r.value), key) : String(r.value)}</strong>
+          </div>
+        );
+      })}
+      {extra && <div className="chart-tip-note">{extra}</div>}
+    </div>
+  );
 }

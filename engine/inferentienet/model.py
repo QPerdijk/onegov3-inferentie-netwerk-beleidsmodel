@@ -272,12 +272,108 @@ def cross_check(network_raw: dict, policy_raw: dict) -> list[str]:
     return errors
 
 
+# --- Team change (docs/wijzigingen-starter.md): optional batch planning ------------------------------------
+# A policy variant may add a 'planning' section: a deadline per kind of work (instead of one norm per tier),
+# a ceiling on those deadlines, promotion of work whose deadline is near, and carrying unfinished work over
+# to the next day. Without it (planning is None) the router and simulator behave exactly as in the starter.
+
+
+@dataclass(frozen=True)
+class DeadlineRule:
+    tier: str
+    max_delay_s: float
+    org: str | None = None
+    task: str | None = None
+    data_class: str | None = None
+
+    def matches(self, org: str, tier: str, task: str, data_class: str) -> bool:
+        return (
+            self.tier == tier
+            and self.org in (None, org)
+            and self.task in (None, task)
+            and self.data_class in (None, data_class)
+        )
+
+
+@dataclass(frozen=True)
+class Planning:
+    deadlines: tuple[DeadlineRule, ...] = ()
+    max_delay_cap_s: dict[str, float] = field(default_factory=dict)
+    promote_tier: str | None = None
+    promote_within_s: float = 0.0
+    promote_to_priority: int | None = None
+    carry_over_tiers: tuple[str, ...] = ()
+
+    def deadline_s(self, org: str, tier: Tier, task: str, data_class: str) -> float:
+        """The deadline of a piece of work: the first matching rule, else the tier norm, capped per tier."""
+        value = tier.max_delay_s
+        for rule in self.deadlines:
+            if rule.matches(org, tier.id, task, data_class):
+                value = rule.max_delay_s
+                break
+        cap = self.max_delay_cap_s.get(tier.id)
+        return min(value, cap) if cap is not None else value
+
+
+def build_planning(raw: dict | None, policy: Policy) -> Planning | None:
+    """Build the optional planning section of a variant; raises ValueError on unknown tiers or bad values."""
+    if not raw:
+        return None
+    tiers = policy.tiers
+
+    def tier_id(value: str, where: str) -> str:
+        if value not in tiers:
+            raise ValueError(f"planning.{where}: unknown tier {value!r}")
+        return value
+
+    def seconds(item: dict, key: str, where: str) -> float:
+        """A duration given as key_s (seconds) or key_h (hours)."""
+        if f"{key}_s" in item:
+            value = float(item[f"{key}_s"])
+        elif f"{key}_h" in item:
+            value = float(item[f"{key}_h"]) * 3600
+        else:
+            raise ValueError(f"planning.{where}: give {key}_h or {key}_s")
+        if value <= 0:
+            raise ValueError(f"planning.{where}: {key} must be positive")
+        return value
+
+    rules = []
+    for i, r in enumerate(raw.get("deadlines", [])):
+        rules.append(
+            DeadlineRule(
+                tier=tier_id(r["tier"], f"deadlines[{i}]"),
+                max_delay_s=seconds(r, "max_delay", f"deadlines[{i}]"),
+                org=r.get("org"),
+                task=r.get("task"),
+                data_class=r.get("data_class"),
+            )
+        )
+    caps = {
+        tier_id(c["tier"], f"max_delay_cap[{i}]"): seconds(c, "max_delay", f"max_delay_cap[{i}]")
+        for i, c in enumerate(raw.get("max_delay_cap", []))
+    }
+    promo = raw.get("promotion") or {}
+    promote_tier = tier_id(promo["tier"], "promotion.tier") if promo else None
+    promote_to = tiers[tier_id(promo["to_tier"], "promotion.to_tier")].priority if promo else None
+    carry = tuple(tier_id(t, "carry_over_tiers") for t in raw.get("carry_over_tiers", []))
+    return Planning(
+        deadlines=tuple(rules),
+        max_delay_cap_s=caps,
+        promote_tier=promote_tier,
+        promote_within_s=seconds(promo, "within", "promotion") if promo else 0.0,
+        promote_to_priority=promote_to,
+        carry_over_tiers=carry,
+    )
+
+
 @dataclass(frozen=True)
 class World:
     """Everything the router and simulator need, loaded from data/."""
 
     network: Network
     policy: Policy
+    planning: Planning | None = None
 
 
 def load_world(network_path: Path | None = None, policy_path: Path | None = None) -> World:

@@ -159,3 +159,49 @@ def test_year_assumptions_endpoint_lists_fact_and_assumption():
     body = client.get("/api/year/assumptions").json()
     assert body["assumptions"]["year"] == 2027
     assert all("feit" in p and "aanname" in p for p in body["assumptions"]["peaks"])
+
+
+# --- batchplanning: deadline per opdracht, plafond, voorrang en doorschuiven (docs/BATCHPLANNING.md) -------
+
+from inferentienet.model import build_planning
+from inferentienet.router import Request, route, snapshots_from_utilisation
+
+
+def test_batch_deadlines_follow_the_rules_and_the_ceiling():
+    _, _, base = load_variant("basis")
+    assert base.planning is None  # zonder variant: precies de starter
+    _, _, world = load_variant("batchplanning")
+    plan, tiers = world.planning, world.policy.tiers
+    assert plan.deadline_s("uitvoering", tiers["batch"], "classificeren", "bijzonder") == 48 * 3600
+    assert plan.deadline_s("ministerie", tiers["batch"], "vertalen", "openbaar") == tiers["batch"].max_delay_s
+    assert plan.deadline_s("uitvoering", tiers["interactief"], "chat", "intern") == tiers["interactief"].max_delay_s
+    capped = build_planning(
+        {"deadlines": [{"tier": "batch", "max_delay_h": 400}], "max_delay_cap": [{"tier": "batch", "max_delay_h": 120}]},
+        world.policy,
+    )
+    assert capped.deadline_s("gemeenten", tiers["batch"], "vertalen", "openbaar") == 120 * 3600
+    assert load_variant("batchplanning-voorrang")[2].planning.promote_to_priority == tiers["interactief"].priority
+
+
+def test_router_uses_the_deadline_given_with_the_request():
+    _, _, world = load_variant("basis")
+    snaps = snapshots_from_utilisation(world, 21.0, {"uvo-rc1": 1.5})
+    req = dict(org="uitvoering", tier="batch", data_class="bijzonder", task="classificeren", tokens_in=2_000_000, tokens_out=20_000)
+    tight = route(Request(**req, max_delay_s=60), snaps, world)
+    loose = route(Request(**req, max_delay_s=48 * 3600), snaps, world)
+    assert not tight.within_norm and loose.within_norm
+    assert any("Deadline given with the request" in s for s in loose.steps)
+
+
+def test_unfinished_batch_moves_to_the_next_day_instead_of_being_written_off():
+    cfg = year_model.load_config()
+    orgs = ["ministerie", "uitvoering", "provincie", "gemeenten"]
+    day1 = year_model._simulate_day(("batchplanning", "coordinated", year_model.day_plan(dt.date(2027, 4, 29), cfg, orgs)))
+    carry = day1["_carry_out"]
+    assert carry and all(c["job"]["tier"] == "batch" for c in carry if c["kind"] == "job")
+    assert day1["org_tier"]["uitvoering/batch"]["unfinished_chunks"] == 0  # doorgeschoven, niet afgeschreven
+    base = year_model._simulate_day(("basis", "coordinated", year_model.day_plan(dt.date(2027, 4, 29), cfg, orgs)))
+    assert base["org_tier"]["uitvoering/batch"]["unfinished_chunks"] > 0
+    assert base["gpu_hours"] == day1["gpu_hours"]  # dezelfde vraag op de dag van aankomst
+    day2 = year_model._simulate_day(("batchplanning", "coordinated", year_model.day_plan(dt.date(2027, 4, 30), cfg, orgs), carry))
+    assert day2["carried_in_chunks"] == sum(1 for c in carry if c["kind"] == "job")
