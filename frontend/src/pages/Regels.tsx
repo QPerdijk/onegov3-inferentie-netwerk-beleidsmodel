@@ -46,7 +46,7 @@ export default function Regels() {
       <Card title="Varianten" subtitle="Elke variant is een klein YAML-bestand in config/variants/. Kies er een rechtsboven om hem overal toe te passen.">
         <div className="grid two">
           {variants.map((v) => (
-            <div key={v.id} className="org-card" style={v.id === variant ? { borderColor: "#1f4e79", background: "#f3f8fd" } : {}}>
+            <div key={v.id} className={`org-card ${v.id === variant ? "selected" : ""}`}>
               <div className="row" style={{ justifyContent: "space-between" }}>
                 <strong>{v.name}</strong>
                 {v.id === variant ? <Pill tone="info">actief</Pill> : <code>{v.id}</code>}

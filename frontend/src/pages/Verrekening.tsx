@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { Bar, BarChart, CartesianGrid, Cell, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
-import { Card, ErrorBox, Loading, RELATION_LABEL, Stat, eur, nf, useApp } from "../ui";
+import { CHART, Card, ErrorBox, Loading, RELATION_LABEL, Stat, eur, nf, useApp } from "../ui";
 import { ScenarioPicker, useSimulation } from "./Scenario";
 
 type Mode = "naive" | "coordinated";
@@ -50,14 +50,14 @@ export default function Verrekening() {
               <div style={{ height: 260 }}>
                 <ResponsiveContainer>
                   <BarChart data={positions} margin={{ left: 8, right: 12 }}>
-                    <CartesianGrid stroke="#eef1f4" vertical={false} />
-                    <XAxis dataKey="name" tick={{ fontSize: 11, fill: "#5b6876" }} />
-                    <YAxis tickFormatter={(v) => `€${v}`} tick={{ fontSize: 11, fill: "#5b6876" }} width={56} />
+                    <CartesianGrid stroke={CHART.grid} vertical={false} />
+                    <XAxis dataKey="name" tick={CHART.tick} />
+                    <YAxis tickFormatter={(v) => `€${v}`} tick={CHART.tick} width={56} />
                     <Tooltip formatter={(v) => eur(v as number)} />
-                    <ReferenceLine y={0} stroke="#9aa6b2" />
+                    <ReferenceLine y={0} stroke="rgba(255,255,255,0.3)" />
                     <Bar dataKey="net_eur" name="Netto" isAnimationActive={false}>
                       {positions.map((p) => (
-                        <Cell key={p.org} fill={p.net_eur >= 0 ? "#15803d" : "#b42318"} />
+                        <Cell key={p.org} fill={p.net_eur >= 0 ? CHART.positive : CHART.negative} />
                       ))}
                     </Bar>
                   </BarChart>
