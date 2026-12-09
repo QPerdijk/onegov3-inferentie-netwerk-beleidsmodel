@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { Bar, BarChart, CartesianGrid, Legend, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { api, type Run, type SimResponse } from "../api";
-import { Card, ErrorBox, Loading, OUTCOME_LABEL, Stat, eur, pct, seconds, siteColor, useApp } from "../ui";
+import { CHART, Card, ErrorBox, Loading, OUTCOME_LABEL, Stat, eur, pct, seconds, siteColor, useApp } from "../ui";
 
 type Mode = "naive" | "coordinated";
 const MODE_LABEL: Record<Mode, string> = { naive: "Naïef", coordinated: "Gecoördineerd" };
@@ -130,9 +130,9 @@ export default function Scenario() {
             <div style={{ height: 320 }}>
               <ResponsiveContainer>
                 <LineChart data={series} margin={{ top: 4, right: 12, bottom: 0, left: 0 }}>
-                  <CartesianGrid stroke="#eef1f4" vertical={false} />
-                  <XAxis dataKey="t" interval={7} tick={{ fontSize: 11, fill: "#5b6876" }} />
-                  <YAxis tick={{ fontSize: 11, fill: "#5b6876" }} unit={metric === "utilisation" ? "%" : ""} width={44} />
+                  <CartesianGrid stroke={CHART.grid} vertical={false} />
+                  <XAxis dataKey="t" interval={7} tick={CHART.tick} />
+                  <YAxis tick={CHART.tick} unit={metric === "utilisation" ? "%" : ""} width={44} />
                   <Tooltip formatter={(v, name) => [metric === "utilisation" ? `${v}%` : `${v} min`, siteName(String(name))]} />
                   <Legend formatter={(v) => siteName(String(v))} />
                   {sites.map((s, i) => (
@@ -148,13 +148,13 @@ export default function Scenario() {
               <div style={{ height: 300 }}>
                 <ResponsiveContainer>
                   <BarChart data={orgTier} layout="vertical" margin={{ left: 40, right: 12 }}>
-                    <CartesianGrid stroke="#eef1f4" horizontal={false} />
-                    <XAxis type="number" domain={[0, 1]} tickFormatter={(v) => pct(v)} tick={{ fontSize: 11, fill: "#5b6876" }} />
-                    <YAxis type="category" dataKey="key" tick={{ fontSize: 11, fill: "#5b6876" }} width={130} />
+                    <CartesianGrid stroke={CHART.grid} horizontal={false} />
+                    <XAxis type="number" domain={[0, 1]} tickFormatter={(v) => pct(v)} tick={CHART.tick} />
+                    <YAxis type="category" dataKey="key" tick={CHART.tick} width={130} />
                     <Tooltip formatter={(v) => pct(v as number)} />
                     <Legend formatter={(v) => MODE_LABEL[v as Mode]} />
-                    <Bar dataKey="naive" fill="#b8c4d1" isAnimationActive={false} />
-                    <Bar dataKey="coordinated" fill="#1f4e79" isAnimationActive={false} />
+                    <Bar dataKey="naive" fill={CHART.muted} isAnimationActive={false} />
+                    <Bar dataKey="coordinated" fill={CHART.positive} isAnimationActive={false} />
                   </BarChart>
                 </ResponsiveContainer>
               </div>

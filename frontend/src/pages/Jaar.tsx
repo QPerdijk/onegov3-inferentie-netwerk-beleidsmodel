@@ -1,11 +1,10 @@
 import { useEffect, useMemo, useState } from "react";
 import { Area, CartesianGrid, ComposedChart, Legend, Line, LineChart, ReferenceArea, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { yearApi, type YearDay, type YearEvent, type YearResult } from "../api";
-import { Card, ErrorBox, Loading, Pill, Stat, eur, nf, pct, seconds, useApp } from "../ui";
+import { CHART, Card, ErrorBox, Loading, Pill, Stat, eur, nf, pct, seconds, siteColor, useApp } from "../ui";
 
 type Mode = "naive" | "coordinated";
 const MODE_LABEL: Record<Mode, string> = { naive: "Naïef", coordinated: "Gecoördineerd" };
-const ORG_COLORS = ["#2a6fb0", "#c2410c", "#15803d", "#7c3aed"];
 const MONTHS = ["jan", "feb", "mrt", "apr", "mei", "jun", "jul", "aug", "sep", "okt", "nov", "dec"];
 const DAY_TYPE_LABEL: Record<string, string> = { werkdag: "werkdag", maandag: "maandag", vrijdag: "vrijdag", weekend: "weekend", feestdag: "feestdag" };
 
@@ -36,6 +35,8 @@ export default function Jaar() {
   }, [variant, mode]);
 
   const orgs = catalog.network.organisations.map((o) => o.id);
+  // Een organisatie krijgt de kleur van haar eigen locatie, zoals op de andere pagina's.
+  const orgColor = (org: string, i: number) => siteColor(catalog.network.sites.find((s) => s.owner === org)?.id ?? org, i);
   const govCapacity = catalog.network.sites.filter((s) => s.kind === "overheid").reduce((sum, s) => sum + s.gpus * s.speed_factor * 24, 0);
   const eventNames = useMemo(() => {
     const m = new Map<string, string>();
@@ -102,22 +103,22 @@ export default function Jaar() {
             <Stat label="Dagen met werk dat niet klaar kwam" value={t.days_with_unfinished} tone={t.days_with_unfinished ? "bad" : undefined} hint={`${nf(0).format(t.unfinished_chunks)} stukjes werk`} />
           </div>
 
-          <Card title="Vraag per dag" subtitle="Rekenwerk per dag per organisatie, gestapeld, in referentie-GPU-uren. Zwarte lijn: capaciteit van de vier overheidslocaties samen. Gekleurde banden: pieken uit config/jaar.yaml.">
+          <Card title="Vraag per dag" subtitle="Rekenwerk per dag per organisatie, gestapeld, in referentie-GPU-uren. Witte lijn: capaciteit van de vier overheidslocaties samen. Gekleurde banden: pieken uit config/jaar.yaml.">
             <div style={{ height: 320 }}>
               <ResponsiveContainer>
                 <ComposedChart data={daily} margin={{ top: 4, right: 12, left: 0, bottom: 0 }}>
-                  <CartesianGrid stroke="#eef1f4" vertical={false} />
+                  <CartesianGrid stroke={CHART.grid} vertical={false} />
                   {peaks.map((p) => (
-                    <ReferenceArea key={p.id} x1={`${year}-${p.from}`} x2={`${year}-${p.to}`} fill={p.org === "uitvoering" ? "#c2410c" : "#7c3aed"} fillOpacity={0.07} ifOverflow="hidden" />
+                    <ReferenceArea key={p.id} x1={`${year}-${p.from}`} x2={`${year}-${p.to}`} fill={orgColor(p.org ?? "", 0)} fillOpacity={0.1} ifOverflow="hidden" />
                   ))}
-                  <XAxis dataKey="date" ticks={monthTicks} tickFormatter={(v) => MONTHS[Number(String(v).slice(5, 7)) - 1]} tick={{ fontSize: 11, fill: "#5b6876" }} />
-                  <YAxis tick={{ fontSize: 11, fill: "#5b6876" }} width={48} />
-                  <Tooltip labelFormatter={(v) => fmtDate(String(v))} formatter={(v, n) => [`${nf(0).format(v as number)} uur`, n === "capaciteit" ? "Capaciteit overheid" : orgName(String(n))]} />
+                  <XAxis dataKey="date" ticks={monthTicks} tickFormatter={(v) => MONTHS[Number(String(v).slice(5, 7)) - 1]} tick={CHART.tick} />
+                  <YAxis tick={CHART.tick} width={48} />
+                  <Tooltip cursor={CHART.cursor} labelFormatter={(v) => fmtDate(String(v))} formatter={(v, n) => [`${nf(0).format(v as number)} uur`, n === "capaciteit" ? "Capaciteit overheid" : orgName(String(n))]} />
                   <Legend formatter={(v) => (v === "capaciteit" ? "Capaciteit overheid" : orgName(String(v)))} />
                   {orgs.map((o, i) => (
-                    <Area key={o} type="stepAfter" dataKey={o} stackId="v" stroke={ORG_COLORS[i % 4]} fill={ORG_COLORS[i % 4]} fillOpacity={0.4} isAnimationActive={false} />
+                    <Area key={o} type="stepAfter" dataKey={o} stackId="v" stroke={orgColor(o, i)} fill={orgColor(o, i)} fillOpacity={0.45} isAnimationActive={false} />
                   ))}
-                  <Line type="stepAfter" dataKey="capaciteit" stroke="#18212b" strokeWidth={1.5} dot={false} isAnimationActive={false} />
+                  <Line type="stepAfter" dataKey="capaciteit" stroke="#e8ecf5" strokeWidth={1.5} dot={false} isAnimationActive={false} />
                 </ComposedChart>
               </ResponsiveContainer>
             </div>
@@ -131,13 +132,13 @@ export default function Jaar() {
             <div style={{ height: 260 }}>
               <ResponsiveContainer>
                 <LineChart data={daily} margin={{ top: 4, right: 12, left: 0, bottom: 0 }}>
-                  <CartesianGrid stroke="#eef1f4" vertical={false} />
-                  <XAxis dataKey="date" ticks={monthTicks} tickFormatter={(v) => MONTHS[Number(String(v).slice(5, 7)) - 1]} tick={{ fontSize: 11, fill: "#5b6876" }} />
-                  <YAxis domain={[0, 100]} unit="%" tick={{ fontSize: 11, fill: "#5b6876" }} width={48} />
-                  <Tooltip labelFormatter={(v) => fmtDate(String(v))} formatter={(v, n) => [`${v}%`, n === "binnen_norm" ? "Alle werk binnen norm" : "Eigen medewerkers uitvoering binnen norm"]} />
+                  <CartesianGrid stroke={CHART.grid} vertical={false} />
+                  <XAxis dataKey="date" ticks={monthTicks} tickFormatter={(v) => MONTHS[Number(String(v).slice(5, 7)) - 1]} tick={CHART.tick} />
+                  <YAxis domain={[0, 100]} unit="%" tick={CHART.tick} width={48} />
+                  <Tooltip cursor={CHART.cursor} labelFormatter={(v) => fmtDate(String(v))} formatter={(v, n) => [`${v}%`, n === "binnen_norm" ? "Alle werk binnen norm" : "Eigen medewerkers uitvoering binnen norm"]} />
                   <Legend formatter={(v) => (v === "binnen_norm" ? "Alle werk binnen norm" : "Eigen medewerkers uitvoeringsorganisatie")} />
-                  <Line type="monotone" dataKey="binnen_norm" stroke="#1f4e79" dot={false} strokeWidth={1.5} isAnimationActive={false} />
-                  <Line type="monotone" dataKey="uvo_eigen" stroke="#c2410c" dot={false} strokeWidth={1.5} isAnimationActive={false} />
+                  <Line type="monotone" dataKey="binnen_norm" stroke={CHART.positive} dot={false} strokeWidth={1.5} isAnimationActive={false} />
+                  <Line type="monotone" dataKey="uvo_eigen" stroke={siteColor("uvo-rc1")} dot={false} strokeWidth={1.5} isAnimationActive={false} />
                 </LineChart>
               </ResponsiveContainer>
             </div>
