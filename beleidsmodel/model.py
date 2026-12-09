@@ -391,6 +391,7 @@ class InferentieNetwerk(mesa.Model):
         quotum = {j.id: self._job_quotum(j, now) for j in {i.job.id: i.job for i in self.pending if i.job}.values()}
         venster = self.beleid.batchvenster and self.venster[self.slot]
         extern_tokens = 0.0
+        extern_org = defaultdict(float)   # ref-GPU-seconden extern ingekocht, per vragende organisatie
         tier_used = defaultdict(float)
         bediend = []  # (item, uitvoerder, tokens) voor de wachttijd, na afloop van het kwartier
         for it in self.pending:
@@ -432,6 +433,7 @@ class InferentieNetwerk(mesa.Model):
                         self.tokens_gedeeld += tok
                 else:
                     extern_tokens += tok
+                    extern_org[it.org] += piece
                 if it.tier in self.wacht:
                     bediend.append((it, org, tok))
                 it.remaining -= piece
@@ -473,6 +475,8 @@ class InferentieNetwerk(mesa.Model):
         for t in TIER_RANK:
             self.ts[f"gebruik_{t}_nominaal_pct"].append(100 * tier_used[t] / (self.nominaal * SLOT_S))
         self.ts["extern_tokens"].append(extern_tokens)
+        for o in self.orgs:   # gemiddeld aantal referentie-GPU's dat extern draait voor deze organisatie
+            self.ts[f"extern_{o}_ref_gpus"].append(extern_org[o] / SLOT_S)
         self.ts["wachtrij_tokens"].append(sum(i.tokens * i.remaining / i.work for i in self.pending))
         self.slot += 1
 

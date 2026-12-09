@@ -19,7 +19,7 @@ import matplotlib.dates as mdates  # noqa: E402
 import matplotlib.pyplot as plt  # noqa: E402
 import numpy as np  # noqa: E402
 
-from model import GROOTTEBELEID, NORM_S, ORGANISATIES, Beleid, InferentieNetwerk, scenarios  # noqa: E402
+from model import GROOTTEBELEID, NORM_S, ORGANISATIES, SLOT_S, Beleid, InferentieNetwerk, scenarios  # noqa: E402
 
 HERE = Path(__file__).resolve().parent
 FIG = HERE / "figuren"
@@ -544,8 +544,8 @@ def fig_overzicht(runs, metr, org, horizon, naam):
     """Eén pagina: per scenario de kerncijfers (nulmeting -> beste), de belasting over de week en per organisatie."""
     scen = list(scenarios(horizon))
     orgs = list(ORGANISATIES)
-    fig = plt.figure(figsize=(26, 25))
-    gs = fig.add_gridspec(5, len(scen), height_ratios=[1.25, 1.0, 1.0, 1.0, 1.0], hspace=0.38, wspace=0.18)
+    fig = plt.figure(figsize=(26, 30))
+    gs = fig.add_gridspec(6, len(scen), height_ratios=[1.25, 1.0, 1.0, 1.0, 1.0, 1.0], hspace=0.38, wspace=0.18)
     for j, sn in enumerate(scen):
         best = beste(metr, sn)
         n, b = metr[(sn, NUL)], metr[(sn, best)]
@@ -609,6 +609,27 @@ def fig_overzicht(runs, metr, org, horizon, naam):
             ax.set_title(f"Per organisatie [% eigen GPU's], uurgem. - {lab}", fontsize=9, loc="left")
             if j == 0:
                 ax.legend(fontsize=7, loc="lower left", ncol=2)
+        # 6. extern ingekochte GPU-kracht per organisatie (onderzoek-ai + eu-cloud samen)
+        ax = fig.add_subplot(gs[5, j])
+        ymax = 1.0
+        for o in orgs:
+            for bb, ls, lw, alpha in [(NUL, "--", 0.9, 0.6), (best, "-", 1.3, 1.0)]:
+                t, y = uur(runs[(sn, bb)].ts, f"extern_{o}_ref_gpus")
+                ymax = max(ymax, y.max())
+                ax.plot(t, y, color=ORG_KLEUR[o], ls=ls, lw=lw, alpha=alpha,
+                        label=f"{o} ({'nulmeting' if bb == NUL else 'beste'})")
+        totaal = {lab: sum(np.sum(runs[(sn, bb)].ts[f"extern_{o}_ref_gpus"]) for o in orgs) * SLOT_S / 3600
+                  for lab, bb in (("nul", NUL), ("beste", best))}
+        ax.set_ylim(0, ymax * 1.1)
+        as_tijd(ax, horizon)
+        ax.tick_params(labelsize=7)
+        ax.grid(alpha=0.3)
+        ax.set_title(f"Extern ingekocht (onderzoek-ai + eu-cloud) [ref-GPU's], uurgem.\nweektotaal: nulmeting "
+                     f"{totaal['nul']:.0f}, beste {totaal['beste']:.0f} ref-GPU-uur  (- - nulmeting, — beste)",
+                     fontsize=9, loc="left")
+        if j == 0:
+            ax.set_ylabel("ref-GPU's extern", fontsize=8)
+            ax.legend([plt.Line2D([], [], color=ORG_KLEUR[o]) for o in orgs], orgs, fontsize=7, loc="upper left")
     fig.suptitle("OVERZICHT - een week per scenario: nulmeting (geen headroom, geen batchvenster, FIFO) tegenover de "
                  f"beste hefboomcombinatie - {SIM}", fontsize=14, fontweight="bold")
     fig.savefig(FIG / naam, dpi=90, bbox_inches="tight")
