@@ -60,16 +60,16 @@ function Flow({ calls, lanes, labels, sublabels }: { calls: Call[]; lanes: strin
         <defs>
           {["ok", "bad", "muted"].map((k) => (
             <marker key={k} id={`arrow-${k}`} viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
-              <path d="M0,0 L10,5 L0,10 z" fill={k === "ok" ? "#15803d" : k === "bad" ? "#b42318" : "#8792a0"} />
+              <path d="M0,0 L10,5 L0,10 z" fill={k === "ok" ? "#53c556" : k === "bad" ? "#f07071" : "#7d879d"} />
             </marker>
           ))}
         </defs>
         {lanes.map((l, i) => (
           <g key={l}>
-            <rect x={x(i) - 92} y={4} width={184} height={40} rx={7} fill={i === 0 ? "#fdf3e3" : "#e8f0f8"} stroke={i === 0 ? "#f1d29e" : "#c9dcee"} />
-            <text x={x(i)} y={21} textAnchor="middle" fontSize={12.5} fontWeight={600} fill="#18212b">{labels[i]}</text>
-            <text x={x(i)} y={36} textAnchor="middle" fontSize={11} fill="#5b6876">{sublabels[i]}</text>
-            <line x1={x(i)} x2={x(i)} y1={44} y2={H} stroke="#d5dce4" strokeDasharray="4 4" />
+            <rect x={x(i) - 92} y={4} width={184} height={40} rx={7} fill={i === 0 ? "rgba(251,179,21,0.10)" : "#172036"} stroke={i === 0 ? "rgba(251,179,21,0.35)" : "rgba(124,108,242,0.35)"} />
+            <text x={x(i)} y={21} textAnchor="middle" fontSize={12.5} fontWeight={600} fill="#e8ecf5">{labels[i]}</text>
+            <text x={x(i)} y={36} textAnchor="middle" fontSize={11} fill="#7d879d">{sublabels[i]}</text>
+            <line x1={x(i)} x2={x(i)} y1={44} y2={H} stroke="rgba(255,255,255,0.12)" strokeDasharray="4 4" />
           </g>
         ))}
         {calls.map((c, n) => {
@@ -79,13 +79,13 @@ function Flow({ calls, lanes, labels, sublabels }: { calls: Call[]; lanes: strin
           const isStatus = c.path.endsWith("/status");
           const ok = c.status >= 200 && c.status < 300;
           const kind = isStatus ? "muted" : ok ? "ok" : "bad";
-          const color = kind === "ok" ? "#15803d" : kind === "bad" ? "#b42318" : "#8792a0";
+          const color = kind === "ok" ? "#53c556" : kind === "bad" ? "#f07071" : "#7d879d";
           const x1 = x(a) + (b > a ? 6 : -6);
           const x2 = x(b) + (b > a ? -6 : 6);
           const mid = (x(a) + x(b)) / 2;
           return (
             <g key={n}>
-              <text x={mid} y={y - 18} textAnchor="middle" fontSize={12} fill="#18212b">
+              <text x={mid} y={y - 18} textAnchor="middle" fontSize={12} fill="#e8ecf5">
                 {n + 1}. {c.method} {c.path}
               </text>
               <line x1={x1} x2={x2} y1={y} y2={y} stroke={color} strokeWidth={2} strokeDasharray={isStatus ? "5 4" : undefined} markerEnd={`url(#arrow-${kind})`} />

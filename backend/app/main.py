@@ -21,7 +21,7 @@ from inferentienet import catalog
 from inferentienet.router import Request, RoutingError, route, snapshots_from_utilisation
 from inferentienet.simulate import DAY_SLOTS, SimResult, run
 
-from . import federation
+from . import federation, year
 from .variants import BASE_ID, VariantError, clear_cache, list_variants, load_variant
 
 SIMULATED = "Gesimuleerd: fictieve organisaties, capaciteit en vraag. Geen echte data of koppelingen."
@@ -269,3 +269,28 @@ def gateways_chat(body: ChatBody) -> dict:
         raise HTTPException(status_code=400, detail=f"unknown organisation {body.org!r}")
     result = fed.chat(body.org, body.data_class or None, body.tier, body.task, body.text, body.max_tokens, body.model)
     return {**result, "state": fed.state(), "simulated": SIMULATED}
+
+
+# --- Jaarmodel: 365 dagen met de kalender van aannames in config/jaar.yaml ---------------------------------
+
+
+@app.get("/api/year/assumptions")
+def year_assumptions() -> dict:
+    try:
+        cfg = year.load_config()
+    except (year.YearConfigError, OSError) as exc:
+        raise HTTPException(status_code=500, detail=str(exc)) from exc
+    return {
+        "assumptions": cfg,
+        "holidays": {d.isoformat(): n for d, n in year.holidays(cfg["year"]).items() if n in cfg["holidays"]},
+        "simulated": SIMULATED,
+    }
+
+
+@app.get("/api/year")
+def year_run(variant: str = BASE_ID, mode: Literal["naive", "coordinated"] = "coordinated") -> dict:
+    _variant(variant)
+    try:
+        return year.run_year(variant, mode)
+    except year.YearConfigError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
