@@ -21,7 +21,7 @@ from inferentienet import catalog
 from inferentienet.router import Request, RoutingError, route, snapshots_from_utilisation
 from inferentienet.simulate import DAY_SLOTS, SimResult, run
 
-from . import federation, year
+from . import abm_runs, federation, year
 from .variants import BASE_ID, VariantError, clear_cache, list_variants, load_variant
 
 SIMULATED = "Gesimuleerd: fictieve organisaties, capaciteit en vraag. Geen echte data of koppelingen."
@@ -33,6 +33,7 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
+app.include_router(abm_runs.router)
 
 
 def _variant(variant: str):
