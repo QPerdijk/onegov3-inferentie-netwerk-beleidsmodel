@@ -2,10 +2,8 @@ import { useCallback, useEffect, useMemo, useState, type ComponentType } from "r
 import { api, type Catalog, type Variant } from "./api";
 import { AbmContext, abmApi, orgColorOf, runLabel, type AbmState, type RunDetail, type RunInfo } from "./abm";
 import { AppContext, ErrorBox, Icon, Loading, SimulatedBadge, type IconName } from "./ui";
-import AbmOverzicht from "./pages/abm/Overzicht";
-import AbmCapaciteit from "./pages/abm/Capaciteit";
-import AbmStromen from "./pages/abm/Stromen";
-import AbmGeld from "./pages/abm/Geld";
+import AbmDashboard from "./pages/abm/Dashboard";
+import AbmRoutering from "./pages/abm/Routering";
 import AbmOrganisaties from "./pages/abm/Organisaties";
 import AbmRuns from "./pages/abm/Runs";
 import Gateways from "./pages/Gateways";
@@ -13,19 +11,17 @@ import Jaar from "./pages/Jaar";
 
 type Page = { id: string; group: string; icon: IconName; label: string; hint: string; kind: "abm" | "runs" | "starter"; component?: ComponentType };
 const PAGES: Page[] = [
-  { id: "overzicht", group: "Model", icon: "overview", label: "Overzicht", hint: "Wat levert delen op?", kind: "abm", component: AbmOverzicht },
-  { id: "capaciteit", group: "Model", icon: "gpu", label: "Capaciteit", hint: "Hoe vol zit elke organisatie?", kind: "abm", component: AbmCapaciteit },
-  { id: "stromen", group: "Model", icon: "route", label: "Werkstromen", hint: "Wie helpt wie, en waarom?", kind: "abm", component: AbmStromen },
-  { id: "geld", group: "Model", icon: "settlement", label: "Geld", hint: "Wie betaalt wie?", kind: "abm", component: AbmGeld },
-  { id: "organisaties", group: "Model", icon: "orgs", label: "Organisaties", hint: "Hoe gedraagt elke agent zich?", kind: "abm", component: AbmOrganisaties },
+  { id: "dashboard", group: "Model", icon: "overview", label: "Dashboard", hint: "Alles in één oogopslag", kind: "abm", component: AbmDashboard },
+  { id: "routering", group: "Model", icon: "route", label: "Routering", hint: "Waar gaat een verzoek heen, en waarom?", kind: "abm", component: AbmRoutering },
+  { id: "organisaties", group: "Model", icon: "orgs", label: "Organisaties", hint: "Wie heeft wat, en onder welke voorwaarden?", kind: "abm", component: AbmOrganisaties },
   { id: "runs", group: "Model", icon: "refresh", label: "Berekeningen", hint: "Nieuwe berekening starten of kiezen", kind: "runs" },
-  { id: "gateways", group: "Starter-model", icon: "gateway", label: "Live gateways", hint: "HTTP-gateways van het starter-model", kind: "starter", component: Gateways },
-  { id: "jaar", group: "Starter-model", icon: "calendar", label: "Jaarmodel", hint: "Het eerdere jaarmodel en de batchplanning", kind: "starter", component: Jaar },
+  { id: "gateways", group: "Werkende demo", icon: "gateway", label: "Live gateways", hint: "HTTP-gateways van het starter-model", kind: "starter", component: Gateways },
+  { id: "jaar", group: "Werkende demo", icon: "calendar", label: "Jaarmodel", hint: "Het eerdere jaarmodel en de batchplanning", kind: "starter", component: Jaar },
 ];
 
 function pageFromHash(): string {
   const id = window.location.hash.replace("#/", "").replace("#", "");
-  return PAGES.find((p) => p.id === id)?.id ?? "overzicht";
+  return PAGES.find((p) => p.id === id)?.id ?? "dashboard";
 }
 
 export default function App() {
@@ -103,15 +99,17 @@ export default function App() {
   }, [variant, needsStarter]);
 
   const abmState = useMemo<AbmState | null>(() => {
-    if (!run?.modes?.local || !run.modes.sharing || !run.inputs) return null;
+    if (!run?.modes?.local || !run.modes.federation || !run.modes.sharing || !run.inputs) return null;
     const inputs = run.inputs;
-    const orgs = Object.keys(inputs.agents);
+    const providers = Object.keys(inputs.agents);
     return {
       run,
       inputs,
       local: run.modes.local,
+      federation: run.modes.federation,
       sharing: run.modes.sharing,
-      orgs,
+      orgs: providers.filter((id) => inputs.agents[id].kind === "overheid"),
+      providers,
       orgName: (id: string) => inputs.agents[id]?.name ?? id,
       orgColor: orgColorOf,
     };
@@ -126,7 +124,7 @@ export default function App() {
 
   const select = useCallback((id: string) => {
     setRunId(id);
-    window.location.hash = "#/overzicht";
+    window.location.hash = "#/dashboard";
   }, []);
 
   const doneRuns = (runs ?? []).filter((r) => r.status === "done");
@@ -157,7 +155,7 @@ export default function App() {
     body = (
       <>
         <ErrorBox error={runError} />
-        {abmState ? <AbmContext.Provider value={abmState}><C key={`${page}-${runId}`} /></AbmContext.Provider> : !runError && <Loading text="De berekening wordt geladen… (een heel jaar de eerste keer ongeveer 15 seconden)" />}
+        {abmState ? <AbmContext.Provider value={abmState}><C key={`${page}-${runId}`} /></AbmContext.Provider> : !runError && <Loading text="De berekening wordt geladen… (een heel jaar de eerste keer ongeveer een halve minuut)" />}
       </>
     );
   }
@@ -191,12 +189,12 @@ export default function App() {
             <div className="side-card">
               <strong style={{ color: "var(--ink)" }}>Getoonde berekening</strong>
               <div className="kvrow"><span>Periode</span><strong>{runLabel(run).split(" · ")[0]}</strong></div>
-              <div className="kvrow"><span>Deelplafond</span><strong>{run.max_share === null ? "per locatie" : `${Math.round(run.max_share * 100)}%`}</strong></div>
-              <div className="kvrow"><span>Seed</span><strong>{run.inputs?.seed ?? run.seed ?? "–"}</strong></div>
+              <div className="kvrow"><span>Deelplafond</span><strong>{run.max_share === null ? "per aanbieder" : `${Math.round(run.max_share * 100)}%`}</strong></div>
+              <div className="kvrow"><span>Aanbieders</span><strong>{run.inputs ? Object.keys(run.inputs.agents).length : "–"}</strong></div>
             </div>
           )}
           <SimulatedBadge />
-          <p>Vier fictieve organisaties als agents (Mesa). Routering, prioriteit en verrekening zijn expliciete regels, geen AI-beslissingen.</p>
+          <p>Vier fictieve overheden, een onderzoeksfaciliteit en een EU-cloud als agents (Mesa). Routering, voorrang en kosten zijn vaste regels, geen AI-beslissingen.</p>
         </div>
       </aside>
 

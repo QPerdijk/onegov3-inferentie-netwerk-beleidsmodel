@@ -6,7 +6,8 @@ import { MODE_COLOR, MODE_LABEL, type AbmMode } from "../../abm";
 // secondary encoding); "nog open" is neutral and striped because it is a state, not a category.
 export const OUTCOME = [
   { key: "self", label: "Zelf uitgevoerd", color: "#9887ef" },
-  { key: "partner", label: "Door een partner", color: "#00a888" },
+  { key: "partner", label: "Andere overheid", color: "#00a888" },
+  { key: "external", label: "Onderzoek of markt", color: "#e24d8b" },
   { key: "rejected", label: "Geweigerd", color: "#eb6263" },
   { key: "open", label: "Nog niet klaar", color: "#4a5570", striped: true },
 ] as const;

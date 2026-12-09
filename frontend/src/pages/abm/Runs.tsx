@@ -1,12 +1,12 @@
 // ABM runs: start a new calculation and choose which one the dashboard shows.
 import { useEffect, useState } from "react";
-import { abmApi, runLabel, type RunInfo } from "../../abm";
-import { Card, ErrorBox, Field, Loading, PageIntro, Pill, Segmented, Takeaway } from "../../ui";
+import { MODES, MODE_COLOR, MODE_LABEL, abmApi, runLabel, type RunInfo } from "../../abm";
+import { ErrorBox, Icon, Info, Loading } from "../../ui";
 
 const DURATIONS = [
-  { id: "168", label: "1 week", hint: "ongeveer 5 seconden" },
-  { id: "672", label: "4 weken", hint: "ongeveer 20 seconden" },
-  { id: "year", label: "Heel jaar", hint: "ongeveer 4 minuten" },
+  { id: "168", label: "1 week", hint: "een paar seconden" },
+  { id: "672", label: "4 weken", hint: "ongeveer een halve minuut" },
+  { id: "year", label: "Heel jaar", hint: "ongeveer 5 minuten" },
 ];
 
 export default function AbmRuns({ active, onSelect, onStarted }: { active: string | null; onSelect: (id: string) => void; onStarted: () => void }) {
@@ -39,61 +39,95 @@ export default function AbmRuns({ active, onSelect, onStarted }: { active: strin
     }
   };
 
-  return (
-    <>
-      <PageIntro question="Welke berekening bekijk je?">
-        Elke berekening rekent dezelfde periode twee keer door: alleen lokaal en met delen. De uitkomst komt in een eigen map onder{" "}
-        <code>results/abm/</code>, met een kopie van alle invoer, zodat je hem later precies kunt herhalen.
-      </PageIntro>
+  const visible = (runs ?? []).filter((r) => r.status !== "outdated");
+  const outdated = (runs ?? []).length - visible.length;
 
-      <Card title="Nieuwe berekening" subtitle="Het model draait als apart proces; je kunt intussen gewoon verder kijken.">
-        <div className="row" style={{ gap: 24, flexWrap: "wrap", alignItems: "flex-end" }}>
-          <Field label="Hoe lang?" info="Een kortere periode begint op 1 januari. Een heel jaar bevat ook de pieken rond de belastingaangifte in maart en april.">
-            <Segmented value={duration} onChange={setDuration} options={DURATIONS.map((d) => ({ id: d.id, label: d.label }))} />
-          </Field>
-          <Field label="Deelplafond" info="Hoeveel van zijn capaciteit een organisatie per uur hoogstens aan alle anderen samen geeft. Standaard verschilt dat per locatie (25% tot 40%).">
-            <Segmented value={shareMode} onChange={setShareMode} options={[{ id: "site", label: "Per locatie (standaard)" }, { id: "uniform", label: "Voor iedereen gelijk" }]} />
-          </Field>
+  return (
+    <div className="dash">
+      <div className="rq-grid">
+        <section className="card rq-form">
+          <header className="card-head">
+            <div>
+              <h2>Nieuwe berekening<Info>Het model draait als apart proces; je kunt intussen verder kijken. Elke berekening krijgt een eigen map onder results/abm/ met een kopie van de invoer, zodat je hem later precies kunt herhalen.</Info></h2>
+              <p className="muted">Dezelfde vraag, drie werelden</p>
+            </div>
+          </header>
+          <div className="rq-field">
+            <span>Hoe lang?</span>
+            <div className="rq-chips">
+              {DURATIONS.map((d) => <button key={d.id} className={duration === d.id ? "on" : ""} onClick={() => setDuration(d.id)}>{d.label}</button>)}
+            </div>
+          </div>
+          <div className="rq-field">
+            <span>Deelplafond<Info>Hoeveel van zijn capaciteit een overheid per uur hoogstens aan alle anderen samen geeft. Standaard verschilt dat per aanbieder (zie Organisaties).</Info></span>
+            <div className="rq-chips">
+              <button className={shareMode === "site" ? "on" : ""} onClick={() => setShareMode("site")}>Per aanbieder</button>
+              <button className={shareMode === "uniform" ? "on" : ""} onClick={() => setShareMode("uniform")}>Voor iedereen gelijk</button>
+            </div>
+          </div>
           {shareMode === "uniform" && (
-            <Field label={`Plafond: ${share}%`}>
-              <input type="range" min={0} max={100} step={5} value={share} onChange={(e) => setShare(Number(e.target.value))} style={{ width: 200, accentColor: "var(--accent)" }} />
-            </Field>
+            <div className="rq-field">
+              <span>Plafond: <strong style={{ color: "var(--ink)" }}>{share}%</strong></span>
+              <input type="range" min={0} max={100} step={5} value={share} onChange={(e) => setShare(Number(e.target.value))} style={{ width: "100%", accentColor: "var(--accent)" }} />
+            </div>
           )}
-          <button onClick={start} disabled={busy}>{busy ? "Starten…" : "Bereken"}</button>
-        </div>
-        <p className="note">Duur: {DURATIONS.find((d) => d.id === duration)?.hint}. Andere gedragsparameters pas je aan in <code>abm/config.yaml</code>.</p>
-      </Card>
+          <div className="run-go">
+            <button onClick={start} disabled={busy}><Icon name="refresh" size={16} /> {busy ? "Starten…" : "Bereken"}</button>
+            <span className="muted">Duurt {DURATIONS.find((d) => d.id === duration)?.hint}.</span>
+          </div>
+        </section>
+
+        <section className="card">
+          <header className="card-head"><div><h2>Wat wordt er berekend?</h2><p className="muted">Elke berekening rekent dezelfde periode drie keer door</p></div></header>
+          <ol className="run-worlds">
+            {MODES.map((m, i) => (
+              <li key={m}>
+                <span className="run-step" style={{ background: MODE_COLOR[m], color: m === "sharing" ? "#1b1640" : "#fff" }}>{i + 1}</span>
+                <span><strong>{MODE_LABEL[m]}</strong><small className="muted">{m === "local" ? "Iedere overheid alleen op eigen GPU's." : m === "federation" ? "Overheden helpen elkaar, tegen kostprijs." : "Ook onderzoek en een EU-cloud, binnen de dataregels."}</small></span>
+              </li>
+            ))}
+          </ol>
+          <p className="muted" style={{ fontSize: 12.5, margin: 0 }}>Invoer: <code>abm/aanbieders.csv</code> en <code>abm/vraag.csv</code>. Alle getallen zijn fictief.</p>
+        </section>
+      </div>
 
       <ErrorBox error={error} />
-      <Card title="Berekeningen" subtitle="Nieuwste bovenaan. Klik op 'Bekijk' om het dashboard op die berekening te zetten.">
-        {!runs ? <Loading /> : runs.length === 0 ? <p className="muted">Nog geen berekeningen. Start er hierboven een.</p> : (
-          <div className="table-wrap">
-            <table>
-              <thead><tr><th>Berekening</th><th>Gestart</th><th>Status</th><th></th></tr></thead>
-              <tbody>
-                {runs.map((r) => (
-                  <tr key={r.id} className={r.id === active ? "chosen" : ""}>
-                    <td><strong>{runLabel(r)}</strong><div className="muted" style={{ fontSize: 12 }}><code>{r.id}</code></div></td>
-                    <td>{r.created?.replace("T", " ").slice(0, 16)}</td>
-                    <td>
-                      {r.status === "done" && <Pill tone="good">klaar</Pill>}
-                      {r.status === "running" && <Pill tone="info">bezig{r.progress?.includes("local") ? " (lokaal klaar)" : ""}…</Pill>}
-                      {r.status === "failed" && <Pill tone="bad">mislukt</Pill>}
-                      {r.status === "failed" && r.log && r.log.length > 0 && <div className="muted" style={{ fontSize: 12, marginTop: 4 }}>{r.log[r.log.length - 1]}</div>}
-                    </td>
-                    <td style={{ textAlign: "right" }}>
-                      {r.id === active ? <span className="muted">getoond</span> : (
-                        <button className="ghost" disabled={r.status !== "done"} onClick={() => onSelect(r.id)}>Bekijk</button>
-                      )}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
+      <section className="card">
+        <header className="card-head">
+          <div>
+            <h2>Berekeningen</h2>
+            <p className="muted">Nieuwste bovenaan{outdated > 0 ? ` · ${outdated} oude berekening${outdated > 1 ? "en" : ""} van een eerdere modelversie verborgen` : ""}</p>
+          </div>
+        </header>
+        {!runs ? <Loading /> : visible.length === 0 ? <p className="muted">Nog geen berekeningen. Start er hierboven een.</p> : (
+          <div className="run-list">
+            {visible.map((r) => {
+              const isActive = r.id === active;
+              return (
+                <div key={r.id} className={`run-row ${isActive ? "chosen" : ""}`}>
+                  <span className={`run-dot ${r.status}`} />
+                  <span className="run-main">
+                    <strong>{runLabel(r)}</strong>
+                    <small className="muted">{r.created?.replace("T", " ").slice(0, 16)} · <code>{r.id}</code></small>
+                  </span>
+                  <span className="run-progress">
+                    {r.status === "running" && (
+                      <>
+                        {MODES.map((m) => <i key={m} title={MODE_LABEL[m]} style={{ background: r.progress?.includes(m) ? MODE_COLOR[m] : "rgba(255,255,255,0.1)" }} />)}
+                        <small className="muted">bezig</small>
+                      </>
+                    )}
+                    {r.status === "failed" && <small className="neg" title={r.log?.join("\n")}>mislukt{r.log?.length ? `: ${r.log[r.log.length - 1]}` : ""}</small>}
+                  </span>
+                  <span className="run-action">
+                    {isActive ? <span className="muted">getoond</span> : <button className="ghost" disabled={r.status !== "done"} onClick={() => onSelect(r.id)}>Bekijk</button>}
+                  </span>
+                </div>
+              );
+            })}
           </div>
         )}
-        <Takeaway>Vergelijk bijvoorbeeld een run met het standaard deelplafond met een run waarin iedereen maar 10% deelt: hoeveel meer werk wordt er dan geweigerd of te laat?</Takeaway>
-      </Card>
-    </>
+      </section>
+    </div>
   );
 }

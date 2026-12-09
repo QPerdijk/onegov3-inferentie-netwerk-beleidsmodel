@@ -1,13 +1,18 @@
-// ABM agents: what each organisation was told to do (its parameters), and how that played out.
-import { useState } from "react";
-import { MODEL_LABEL, MODE_LABEL, CLASS_LABEL, TIER_LABEL, n, useAbm } from "../../abm";
-import { Card, Field, Info, PageIntro, Pill, Segmented, Takeaway, eur, nf, pct } from "../../ui";
+// Every provider in the ABM: what it has, the rules it publishes (abm/aanbieders.csv) and what its GPU's did.
+import { useState, type ReactNode } from "react";
+import { Bar, BarChart, CartesianGrid, Cell, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
+import { CLASS_LABEL, KIND_LABEL, MODES, MODE_COLOR, MODE_LABEL, MODEL_LABEL, PROPERTY_LABEL, TIER_LABEL, n, useAbm, type AbmMode } from "../../abm";
+import { CHART, Info, eur, nf, pct } from "../../ui";
 
-const ROLE_LABEL: Record<string, string> = { ministerie: "Ministerie", uitvoeringsorganisatie: "Uitvoeringsorganisatie", provincie: "Provincie", gemeente: "Gemeente" };
+const USE = [
+  { key: "own", label: "Eigen werk", color: "#9887ef" },
+  { key: "other", label: "Werk voor anderen", color: "#00a888" },
+  { key: "idle", label: "Stond stil", color: "#2b3550" },
+] as const;
 
-function Param({ label, value, info }: { label: string; value: string; info: string }) {
+function Rule({ label, value, info }: { label: string; value: ReactNode; info: string }) {
   return (
-    <div className="param">
+    <div className="org-rule">
       <span>{label}<Info>{info}</Info></span>
       <strong>{value}</strong>
     </div>
@@ -15,104 +20,137 @@ function Param({ label, value, info }: { label: string; value: string; info: str
 }
 
 export default function AbmOrganisaties() {
-  const { inputs, sharing, orgs, orgName, orgColor } = useAbm();
-  const [pressure, setPressure] = useState<"0" | "0.5" | "1">("0");
-  const [tier, setTier] = useState("interactief");
-  const mult = inputs.tiers.find((t) => t.id === tier)?.price_multiplier ?? 1;
+  const abm = useAbm();
+  const { inputs, providers, orgName, orgColor } = abm;
+  const [mode, setMode] = useState<AbmMode>("sharing");
+  const [hover, setHover] = useState<string | null>(null);
+  const data = abm[mode];
 
-  // Price formula from abm/agents.py (quote) and the buyer's limit from abm/model.py (Router.choose).
-  const price = (provider: string, buyer: string) => {
-    const p = inputs.agents[provider];
-    const b = inputs.agents[buyer];
-    const offer = p.tariff_eur_per_gpu_hour * (1 + p.settings.scarcity_markup * Number(pressure));
-    return offer * Math.max(p.settings.min_price_fraction, 1 - b.settings.bargaining_discount) * mult;
-  };
-  const limit = (buyer: string) => inputs.agents[buyer].settings.max_buy_eur_per_gpu_hour * mult;
+  const capRows = providers.map((o) => ({ org: o, name: orgName(o), cap: inputs.agents[o].capacity_ref_per_hour }));
 
   return (
-    <>
-      <PageIntro question="Hoe gedraagt elke organisatie zich?">
-        Elke organisatie is een agent met eigen spelregels: hoeveel ze voor zichzelf beschermt, hoeveel ze maximaal deelt, welke korting ze bedingt
-        en hoeveel ze bij drukte extra vraagt. Dit zijn <strong>aannames</strong> uit <code>abm/config.yaml</code>, geen metingen van echte organisaties.
-        Macht verandert alleen de prijs, nooit wat er met gegevens mag of de volgorde kritiek–interactief–batch.
-      </PageIntro>
+    <div className="dash">
+      <div className="mode-hero">
+        <div className="mode-switch" role="tablist" aria-label="Welke wereld">
+          {MODES.map((m) => (
+            <button key={m} role="tab" aria-selected={mode === m} className={mode === m ? "on" : ""} onClick={() => setMode(m)}
+              style={mode === m ? { background: MODE_COLOR[m], color: m === "local" ? "#fff" : "#14112e" } : undefined}>
+              {MODE_LABEL[m]}
+            </button>
+          ))}
+        </div>
+        <p className="muted">Zes fictieve aanbieders van GPU&apos;s. Hun spelregels zijn aannames uit <code>abm/aanbieders.csv</code>, geen metingen.</p>
+      </div>
 
-      <div className="grid two">
-        {orgs.map((o) => {
+      <section className="card">
+        <header className="card-head">
+          <div>
+            <h2>Wie heeft de rekenkracht?<Info>Rekenkracht per uur = aantal GPU&apos;s × snelheid tegenover een referentie-GPU. De commerciële aanbieder en het onderzoek hebben samen meer dan alle overheden.</Info></h2>
+            <p className="muted">Rekenuur per uur, per aanbieder</p>
+          </div>
+        </header>
+        <div style={{ height: 230 }}>
+          <ResponsiveContainer>
+            <BarChart data={capRows} layout="vertical" margin={{ top: 0, right: 30, bottom: 0, left: 0 }} barCategoryGap="22%">
+              <CartesianGrid stroke={CHART.grid} horizontal={false} />
+              <XAxis type="number" tick={CHART.tick} axisLine={false} tickLine={false} />
+              <YAxis type="category" dataKey="name" width={250} tick={{ ...CHART.tick, fill: "#e8ecf5", fontSize: 12.5 }} axisLine={false} tickLine={false} />
+              <Tooltip
+                cursor={CHART.barCursor}
+                content={({ active, payload }) => {
+                  if (!active || !payload?.length) return null;
+                  const o = String(payload[0].payload.org);
+                  const a = inputs.agents[o];
+                  return (
+                    <div className="chart-tip">
+                      <div className="chart-tip-title">{orgName(o)}</div>
+                      <div className="chart-tip-row"><i style={{ background: orgColor(o) }} /><span>Rekenuur per uur</span><strong>{nf(1).format(a.capacity_ref_per_hour)}</strong></div>
+                      <div className="chart-tip-row"><i style={{ background: "#9aa3b8" }} /><span>GPU&apos;s × snelheid</span><strong>{nf(0).format(a.gpus)} × {nf(2).format(a.speed_factor)}</strong></div>
+                      <div className="chart-tip-note">{KIND_LABEL[a.kind]} · {a.model_classes.map((m) => MODEL_LABEL[m] ?? m).join(", ")}</div>
+                    </div>
+                  );
+                }}
+              />
+              <Bar dataKey="cap" radius={[0, 4, 4, 0]} isAnimationActive={false}>
+                {capRows.map((r) => <Cell key={r.org} fill={orgColor(r.org)} fillOpacity={hover && hover !== r.org ? 0.3 : 1} />)}
+              </Bar>
+            </BarChart>
+          </ResponsiveContainer>
+        </div>
+      </section>
+
+      <div className="org-grid">
+        {providers.map((o) => {
           const a = inputs.agents[o];
-          const s = sharing.summary.organisations[o];
+          const s = data.summary.organisations[o];
+          const off = mode !== "sharing" && a.kind !== "overheid";
+          const isGov = a.kind === "overheid";
+          // Split what the GPU's did: work for others comes from the flows, the rest of the use is own work.
+          const cap = n(s?.capacity_ref_gpu_hours) || 1;
+          const forOthers = data.summary.flows.filter((f) => f.to === o && f.from !== o).reduce((t, f) => t + f.ref_gpu_hours, 0);
+          const own = Math.max(0, n(s?.utilisation) * cap - forOthers);
+          const parts = { own: own / cap, other: forOthers / cap, idle: Math.max(0, 1 - (own + forOthers) / cap) };
           return (
-            <Card key={o} title={<span className="row"><span className="dot" style={{ background: orgColor(o) }} />{orgName(o)}</span>} subtitle={`${ROLE_LABEL[a.role] ?? a.role} · ${a.site_name}`}>
-              <div className="agent-cap">
-                <div><span className="muted">Capaciteit per uur</span><strong>{nf(1).format(a.capacity_ref_per_hour)}</strong><small>{a.gpus} GPU&apos;s × {nf(2).format(a.speed_factor)}</small></div>
-                <div><span className="muted">Basistarief</span><strong>{eur(a.tariff_eur_per_gpu_hour)}</strong><small>per echt GPU-uur</small></div>
-                <div><span className="muted">Modellen</span><div className="pills" style={{ marginTop: 4 }}>{a.model_classes.map((m) => <Pill key={m}>{MODEL_LABEL[m] ?? m}</Pill>)}</div></div>
+            <section key={o} className={`card org-card ${hover === o ? "on" : ""} ${off ? "off" : ""}`} style={{ borderTopColor: orgColor(o) }}
+              onMouseEnter={() => setHover(o)} onMouseLeave={() => setHover(null)}>
+              <header className="org-head">
+                <span className="dot" style={{ background: orgColor(o) }} />
+                <h2>{orgName(o)}</h2>
+                <span className={`kind-tag ${a.kind}`}>{KIND_LABEL[a.kind]}</span>
+              </header>
+
+              <div className="org-cap">
+                <div><strong>{nf(0).format(a.gpus)}</strong><span>GPU&apos;s</span></div>
+                <div><strong>{nf(2).format(a.speed_factor)}×</strong><span>snelheid</span></div>
+                <div><strong>{eur(a.rate_eur_per_gpu_hour)}</strong><span>{a.kind === "commercieel" ? "factuur per GPU-uur" : "kostprijs per GPU-uur"}</span></div>
               </div>
-              <div className="params">
-                <Param label="Deelt hoogstens" value={pct(a.max_share)} info="Plafond voor alle andere organisaties samen, per uur. Ook kritiek werk kan dit niet passeren." />
-                <Param label="Beschermt eigen werk" value={pct(a.settings.own_protection)} info="Dit deel van de eigen openstaande vraag wordt eerst van de capaciteit afgehaald, voordat er iets wordt aangeboden." />
-                <Param label="Korting als koper" value={pct(a.settings.bargaining_discount)} info="Hoeveel korting deze organisatie bedingt als ze capaciteit inkoopt. De aanbieder gaat nooit onder zijn minimumprijs." />
-                <Param label="Opslag bij drukte" value={pct(a.settings.scarcity_markup)} info="Hoeveel duurder deze organisatie haar capaciteit maakt als ze zelf helemaal vol zit." />
-                <Param label="Kooplimiet" value={eur(a.settings.max_buy_eur_per_gpu_hour)} info="Boven deze prijs per GPU-uur (maal de urgentiefactor) koopt deze organisatie niet in en wacht ze liever." />
-                <Param label="Minimumprijs" value={pct(a.settings.min_price_fraction)} info="Als aanbieder geeft deze organisatie nooit meer korting dan tot dit deel van haar vraagprijs." />
+
+              <div className="org-use">
+                <div className="org-use-head">
+                  <span>Wat deden de GPU&apos;s?</span>
+                  <strong>{off ? "doet niet mee" : `${pct(n(s?.utilisation), 1)} bezet`}</strong>
+                </div>
+                <div className="segbar" style={{ height: 12 }}>
+                  {!off && USE.map((u) => {
+                    const v = parts[u.key];
+                    if (v <= 0.0005) return null;
+                    return <span key={u.key} className="seg" style={{ flex: v, background: u.color }} title={`${u.label}: ${pct(v, 1)}`} />;
+                  })}
+                </div>
+                <div className="legend compact">{USE.map((u) => <span key={u.key}><i style={{ background: u.color }} />{u.label}</span>)}</div>
               </div>
-              <div className="pills">
-                <span className="muted" style={{ fontSize: 12 }}>Neemt van anderen aan:</span>
-                {a.accepts_from_others.data_classes.map((d) => <Pill key={d} tone="info">{CLASS_LABEL[d] ?? d}</Pill>)}
-                {a.accepts_from_others.tiers.map((t) => <Pill key={t}>{TIER_LABEL[t] ?? t}</Pill>)}
+
+              <div className="org-rules">
+                <Rule label="Modellen" value={a.model_classes.join(", ")} info="Welke modelklassen hier draaien. Zonder het juiste model kan een verzoek hier niet heen." />
+                <Rule label="Deelt hoogstens" value={pct(a.max_share)} info="Plafond per uur voor alle anderen samen. Ook kritiek werk kan dit niet passeren." />
+                {isGov && <Rule label="Beschermt eigen werk" value={pct(a.own_protection)} info="Dit deel van de eigen openstaande vraag gaat van de capaciteit af voordat er iets aan anderen wordt aangeboden." />}
+                <Rule label="Neemt aan" value={a.accepts_from_others.data_classes.map((d) => CLASS_LABEL[d] ?? d).join(", ")} info="Welke soorten gegevens deze aanbieder van anderen aanneemt. De dataregels van het netwerk gelden daarbovenop." />
+                <Rule label="Urgentie" value={a.accepts_from_others.tiers.length === 3 ? "alles" : a.accepts_from_others.tiers.map((t) => TIER_LABEL[t] ?? t).join(", ")} info="Welk werk deze aanbieder van anderen aanneemt." />
+                {a.window && <Rule label="Niet beschikbaar" value={`${a.window.start}:00–${a.window.end}:00`} info="In dit dagelijkse venster biedt deze aanbieder geen inferentie aan (eigen gebruik)." />}
+                {a.properties.length > 0 && <Rule label="Waarborgen" value={a.properties.map((p) => PROPERTY_LABEL[p] ?? p).join(", ")} info="Nodig om gegevens naar een commerciële aanbieder te mogen sturen: EU-recht, geen opslag, en voor interne gegevens ook niet trainen." />}
               </div>
-              <div className="agent-result">
-                <div><span>Bezet</span><strong>{pct(s.utilisation)}</strong></div>
-                <div><span>Liet elders doen</span><strong>{pct(s.own_demand_remote_work_share)}</strong></div>
-                <div><span>Deed voor anderen</span><strong>{pct(s.executed_for_others_share)}</strong></div>
-                <div><span>Netto</span><strong className={s.net_credit_eur >= 0 ? "pos" : "neg"}>{eur(s.net_credit_eur, 0)}</strong></div>
-              </div>
-              <p className="note">Resultaat {MODE_LABEL.sharing.toLowerCase()}. Gemiddelde wachtrij {nf(1).format(n(s.queue_mean_ref_gpu_hours))} GPU-uur, piek {nf(1).format(s.queue_peak_ref_gpu_hours)}.</p>
-            </Card>
+
+              {!off && s && (
+                <div className="org-result">
+                  {isGov ? (
+                    <>
+                      <div><span>Liet elders doen</span><strong>{pct(s.own_demand_remote_work_share, 1)}</strong></div>
+                      <div><span>Deed voor anderen</span><strong>{pct(s.executed_for_others_share, 1)}</strong></div>
+                      <div><span>Saldo</span><strong className={s.net_credit_eur >= 0 ? "pos" : "neg"}>{eur(s.net_credit_eur, 0)}</strong></div>
+                    </>
+                  ) : (
+                    <>
+                      <div><span>Voor overheden</span><strong>{nf(0).format(forOthers)} uur</strong></div>
+                      <div><span>{a.kind === "commercieel" ? "Gefactureerd" : "Vergoed"}</span><strong>{eur(s.received_eur, 0)}</strong></div>
+                      <div><span>Energie</span><strong>{nf(0).format(s.energy_kwh)} kWh</strong></div>
+                    </>
+                  )}
+                </div>
+              )}
+            </section>
           );
         })}
       </div>
-
-      <Card
-        title="Welke prijs betaalt wie?"
-        subtitle="Prijs per echt GPU-uur die een koper (rij) aan een aanbieder (kolom) betaalt, volgens de formule van het model. Rood: boven de kooplimiet, dan wacht de koper liever."
-        actions={
-          <div className="row">
-            <Field label="Urgentie"><Segmented value={tier} onChange={setTier} options={inputs.tiers.map((t) => ({ id: t.id, label: t.label }))} /></Field>
-            <Field label="Hoe druk is de aanbieder zelf?">
-              <Segmented value={pressure} onChange={setPressure} options={[{ id: "0", label: "Rustig" }, { id: "0.5", label: "Half vol" }, { id: "1", label: "Vol" }]} />
-            </Field>
-          </div>
-        }
-      >
-        <div className="table-wrap">
-          <table className="matrix">
-            <thead>
-              <tr><th>Koper ↓ · aanbieder →</th>{orgs.map((p) => <th key={p}>{orgName(p)}</th>)}<th>Kooplimiet</th></tr>
-            </thead>
-            <tbody>
-              {orgs.map((b) => (
-                <tr key={b}>
-                  <td><span className="swatch" style={{ background: orgColor(b) }} />{orgName(b)}</td>
-                  {orgs.map((p) => {
-                    if (p === b) return <td key={p} className="muted">eigen</td>;
-                    const v = price(p, b);
-                    return <td key={p} className={v > limit(b) + 1e-9 ? "neg" : ""}>{eur(v)}</td>;
-                  })}
-                  <td className="muted">{eur(limit(b))}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-        <p className="note">
-          prijs = basistarief × (1 + opslag bij drukte × drukte) × max(minimumprijs, 1 − korting koper) × urgentiefactor ({TIER_LABEL[tier]}: {nf(1).format(mult)}×).
-          De router kiest de laagste prijs per referentie-GPU-uur, dus ook snelheid telt mee.
-        </p>
-        <Takeaway>
-          Een koper met veel onderhandelingsmacht betaalt minder, maar komt niet eerder aan de beurt: kritiek werk gaat altijd voor, wie de koper ook is.
-        </Takeaway>
-      </Card>
-    </>
+    </div>
   );
 }
