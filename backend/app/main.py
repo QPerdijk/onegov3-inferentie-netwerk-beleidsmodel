@@ -210,7 +210,7 @@ def gateways_reset(variant: str = BASE_ID) -> dict:
 class LoadBody(BaseModel):
     variant: str = BASE_ID
     org: str
-    loads: dict[str, float]
+    loads: dict[str, float | dict[str, float]] = Field(description="share of capacity per site, or per site a share per tier")
 
 
 @app.post("/api/gateways/load")

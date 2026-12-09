@@ -43,59 +43,91 @@ def _error(message: str, kind: str) -> dict:
 
 
 class SiteState:
-    """Simulated load of one site: a backlog of reference GPU-seconds that drains at the site's rate."""
+    """Simulated load of one site: a backlog of reference GPU-seconds per tier that drains at the site's rate.
 
-    def __init__(self, site: Site, slot_seconds: int, hour: float, clock: Callable[[], float]):
+    Team change (docs/wijzigingen-starter.md): the backlog is kept per tier and served in tier order, and the
+    part that came from other members is kept per tier too. The starter kept one number, so the solidarity
+    reserve could never run out and published load lost its priority.
+    """
+
+    def __init__(
+        self,
+        site: Site,
+        slot_seconds: int,
+        hour: float,
+        clock: Callable[[], float],
+        tier_order: tuple[str, ...] = (),
+    ):
         self.site = site
         self.slot_seconds = slot_seconds
         self.hour = hour
         self.clock = clock
-        self.backlog_s = 0.0
-        self.external_s = 0.0
+        self.tier_order = tier_order  # highest priority first
+        self.load: dict[str, float] = {}  # tier -> reference GPU-seconds waiting
+        self.external: dict[str, float] = {}  # tier -> the part of that load from other organisations
         self.last = clock()
 
     @property
     def rate(self) -> float:
         return self.site.rate(self.hour)
 
+    @property
+    def backlog_s(self) -> float:
+        return sum(self.load.values())
+
+    @property
+    def external_s(self) -> float:
+        return sum(self.external.values())
+
     def _drain(self) -> None:
         now = self.clock()
         elapsed = max(0.0, now - self.last)
         self.last = now
-        if elapsed and self.backlog_s > 0:
-            served = min(self.backlog_s, elapsed * self.rate)
-            external_share = self.external_s / self.backlog_s
-            self.backlog_s -= served
-            self.external_s = max(0.0, self.external_s - served * external_share)
+        budget = elapsed * self.rate
+        order = list(self.tier_order) + [t for t in self.load if t not in self.tier_order]
+        for tier in order:  # highest priority is served first
+            waiting = self.load.get(tier, 0.0)
+            if budget <= 0:
+                break
+            if waiting <= 0:
+                continue
+            served = min(waiting, budget)
+            external = self.external.get(tier, 0.0)
+            self.load[tier] = waiting - served
+            self.external[tier] = max(0.0, external - served * external / waiting)
+            budget -= served
 
-    def set_utilisation(self, share: float) -> None:
-        self._drain()
-        self.backlog_s = max(0.0, share) * self.rate * self.slot_seconds
-        self.external_s = 0.0
+    def set_utilisation(self, share: float | dict[str, float], default_tier: str) -> None:
+        """Set the background load of the own users: a share of capacity, or a share per tier.
 
-    def add(self, work_s: float, external: bool) -> None:
+        A plain number is load of default_tier (the highest priority), exactly as in the starter."""
         self._drain()
-        self.backlog_s += work_s
+        shares = share if isinstance(share, dict) else {default_tier: share}
+        unknown = [t for t in shares if self.tier_order and t not in self.tier_order]
+        if unknown:
+            raise ValueError(f"unknown tier(s) {', '.join(unknown)}")
+        capacity = self.rate * self.slot_seconds
+        self.load = {t: max(0.0, float(v)) * capacity for t, v in shares.items() if float(v) > 0}
+        self.external = {}
+
+    def add(self, work_s: float, external: bool, tier: str) -> None:
+        self._drain()
+        self.load[tier] = self.load.get(tier, 0.0) + work_s
         if external:
-            self.external_s += work_s
+            self.external[tier] = self.external.get(tier, 0.0) + work_s
 
     def status(self) -> dict:
         self._drain()
         capacity = self.rate * self.slot_seconds
+        backlog = self.backlog_s
         return {
             "capacity_s": round(capacity, 3),
-            "load_s": round(self.backlog_s, 3),
+            "load_s": round(backlog, 3),
             "external_load_s": round(self.external_s, 3),
-            "utilisation": round(self.backlog_s / capacity, 4) if capacity else None,
+            "utilisation": round(backlog / capacity, 4) if capacity else None,
+            "load_by_tier": {t: round(v, 3) for t, v in self.load.items() if v > 0},
+            "external_by_tier": {t: round(v, 3) for t, v in self.external.items() if v > 0},
         }
-
-    def snapshot(self, top_priority: int) -> SiteSnapshot:
-        st = self.status()
-        return SiteSnapshot(
-            capacity_s=st["capacity_s"],
-            load_by_priority={top_priority: st["load_s"]},
-            external_load_s=st["external_load_s"],
-        )
 
 
 class Gateway:
@@ -116,11 +148,18 @@ class Gateway:
         self.timeout = timeout
         slot = world.policy.slot_seconds
         sites = world.network.sites.values()
+        tiers = sorted(world.policy.tiers.values(), key=lambda t: t.priority)
+        self.tier_order = tuple(t.id for t in tiers)
+        self.top_tier = self.tier_order[0]
         self.own = {
-            s.id: SiteState(s, slot, hour, clock) for s in sites if s.kind == "overheid" and s.owner == org
+            s.id: SiteState(s, slot, hour, clock, self.tier_order)
+            for s in sites
+            if s.kind == "overheid" and s.owner == org
         }
         # Research and commercial sites are simulated locally by every gateway.
-        self.external = {s.id: SiteState(s, slot, hour, clock) for s in sites if s.kind != "overheid"}
+        self.external = {
+            s.id: SiteState(s, slot, hour, clock, self.tier_order) for s in sites if s.kind != "overheid"
+        }
         self.top_priority = min(t.priority for t in world.policy.tiers.values())
         self.decisions: OrderedDict[str, dict] = OrderedDict()
         self.counter = itertools.count(1)
@@ -143,7 +182,9 @@ class Gateway:
                     raise ValueError(
                         f"site {site_id!r} is not run or simulated by the gateway of {self.org!r}"
                     )
-                state.set_utilisation(float(share))
+                state.set_utilisation(
+                    share if isinstance(share, dict) else float(share), self.top_tier
+                )
         return self.state()
 
     def state(self) -> dict:
@@ -154,6 +195,28 @@ class Gateway:
                 "external": {sid: st.status() for sid, st in self.external.items()},
                 "peers": self.peers,
             }
+
+    def _snapshot_from_status(self, st: dict) -> SiteSnapshot:
+        """Turn a published site status into what the router needs, keeping the priority of the load.
+
+        A status without load_by_tier (a gateway that has not been updated) counts as top priority, as in
+        the starter."""
+        tiers = self.world.policy.tiers
+        by_tier = st.get("load_by_tier")
+        if isinstance(by_tier, dict):
+            load_by_priority: dict[int, float] = {}
+            for tier_id, load in by_tier.items():
+                priority = tiers[tier_id].priority if tier_id in tiers else self.top_priority
+                load_by_priority[priority] = load_by_priority.get(priority, 0.0) + float(load)
+        else:
+            load_by_priority = {self.top_priority: float(st["load_s"])}
+        external_by_tier = {t: float(v) for t, v in (st.get("external_by_tier") or {}).items()}
+        return SiteSnapshot(
+            capacity_s=float(st["capacity_s"]),
+            load_by_priority=load_by_priority,
+            external_load_s=float(st["external_load_s"]),
+            external_by_tier=external_by_tier,
+        )
 
     def _peer_snapshots(self) -> dict[str, SiteSnapshot]:
         snaps: dict[str, SiteSnapshot] = {}
@@ -168,18 +231,14 @@ class Gateway:
                 site = self.world.network.sites.get(site_id)
                 if site is None or site.owner != peer_org:
                     continue  # a peer may only report on its own sites
-                snaps[site_id] = SiteSnapshot(
-                    capacity_s=float(st["capacity_s"]),
-                    load_by_priority={self.top_priority: float(st["load_s"])},
-                    external_load_s=float(st["external_load_s"]),
-                )
+                snaps[site_id] = self._snapshot_from_status(st)
         return snaps
 
     def snapshots(self) -> dict[str, SiteSnapshot]:
         peers = self._peer_snapshots()  # network calls happen outside the lock
         with self.lock:
-            snaps = {sid: st.snapshot(self.top_priority) for sid, st in self.own.items()}
-            snaps.update({sid: st.snapshot(self.top_priority) for sid, st in self.external.items()})
+            snaps = {sid: self._snapshot_from_status(st.status()) for sid, st in self.own.items()}
+            snaps.update({sid: self._snapshot_from_status(st.status()) for sid, st in self.external.items()})
         snaps.update(peers)
         return snaps
 
@@ -319,7 +378,7 @@ class Gateway:
             if decision.outcome in ("lokaal", "extern"):
                 with self.lock:
                     state = self.own.get(decision.site) or self.external[decision.site]
-                    state.add(decision.work_s, external=decision.outcome != "lokaal")
+                    state.add(decision.work_s, external=decision.outcome != "lokaal", tier=tier)
                 self._remember(decision_id, decision.to_dict())
                 resp = self._completion(
                     decision_id, decision.site, decision.model, self.org, tokens_in, tokens_out
@@ -384,11 +443,11 @@ class Gateway:
         with self.lock:
             state = self.own[target]
             protected, _ = receiving_protection(
-                state.snapshot(self.top_priority), site, tier, work, self.world.policy.coordination
+                self._snapshot_from_status(state.status()), site, tier, work, self.world.policy.coordination
             )
             if protected:
                 return 429, _error(protected, "rate_limit_error"), {"Retry-After": "60"}
-            state.add(work, external=True)
+            state.add(work, external=True, tier=tier_id)
         decision_id = headers.get("X-Decision-Id") or "?"
         return 200, self._completion(decision_id, site.id, model.id, origin, tokens_in, tokens_out), {}
 
