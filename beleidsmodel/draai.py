@@ -1,7 +1,8 @@
 """De knoppen: draai één scenario met je eigen hefboomwaarden en vergelijk met de nulmeting (GESIMULEERD).
 
-    python draai.py --scenario S2 --plafond 0.7 --batchvenster aan --horizon week
-    python draai.py --scenario S1 --plafond 0.8 --batchvenster uit --horizon maand --escalatie 0.3
+    python draai.py --scenario S2 --headroom 0.2 --batchvenster aan --grootte 2 --horizon week
+    python draai.py --scenario S4 --extra-gpus-uitvoering 12 --horizon week
+    python draai.py --scenario S0 --gemeenten-middel --headroom 0.1
 
 Schrijft figuren/eigen_run.png en print alle metrics naast elkaar.
 """
@@ -9,6 +10,7 @@ Schrijft figuren/eigen_run.png en print alle metrics naast elkaar.
 from __future__ import annotations
 
 import argparse
+import dataclasses
 from pathlib import Path
 
 import matplotlib
@@ -16,7 +18,7 @@ import matplotlib
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt  # noqa: E402
 
-from experimenten import METRICS, as_tijd, uurgemiddelde  # noqa: E402
+from experimenten import METRICS, as_tijd, uur  # noqa: E402
 from model import Beleid, InferentieNetwerk, scenarios  # noqa: E402
 
 HERE = Path(__file__).resolve().parent
@@ -24,8 +26,12 @@ HERE = Path(__file__).resolve().parent
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("--scenario", default="S0", choices=["S0", "S1", "S2", "S3"])
-    ap.add_argument("--plafond", type=float, default=1.0, help="capaciteitsplafond, 0-1 (nulmeting 1.0)")
+    ap.add_argument("--scenario", default="S0", choices=["S0", "S1", "S2", "S3", "S4"])
+    ap.add_argument("--headroom", type=float, default=0.0, help="vrij te houden deel, 0-0.3 (nulmeting 0)")
+    ap.add_argument("--grootte", type=int, default=0, choices=[0, 1, 2],
+                    help="groottebeleid: 0 geen, 1 klein eerst, 2 klein eerst + kleine batch direct")
+    ap.add_argument("--extra-gpus-uitvoering", type=int, default=0, help="extra GPU's uitvoeringsorganisatie")
+    ap.add_argument("--gemeenten-middel", action="store_true", help="geef gemeenten een eigen middel-model")
     ap.add_argument("--batchvenster", default="uit", choices=["aan", "uit"])
     ap.add_argument("--horizon", default="week", choices=["week", "maand"])
     ap.add_argument("--escalatie", type=float, default=0.5, help="escalatiedrempel batch (aanname 0.5)")
@@ -33,15 +39,18 @@ def main():
     a = ap.parse_args()
     dagen = 7 if a.horizon == "week" else 30
     sc = next(v for k, v in scenarios(dagen).items() if k.startswith(a.scenario))
-    eigen = Beleid(plafond=a.plafond, batchvenster=a.batchvenster == "aan", escalatie_drempel=a.escalatie)
+    eigen = Beleid(headroom=a.headroom, batchvenster=a.batchvenster == "aan", grootte=a.grootte,
+                   escalatie_drempel=a.escalatie)
+    sc_eigen = dataclasses.replace(sc, extra_gpus=(("uitvoering", a.extra_gpus_uitvoering),),
+                                   extra_modellen=(("gemeenten", "middel"),) if a.gemeenten_middel else ())
     runs = {"nulmeting": InferentieNetwerk(Beleid(), sc, dagen).run(),
-            "jouw keuze": InferentieNetwerk(eigen, sc, dagen).run()}
+            "jouw keuze": InferentieNetwerk(eigen, sc_eigen, dagen).run()}
     mt = {k: m.metrics() for k, m in runs.items()}
 
-    fig = plt.figure(figsize=(14, 8))
+    fig = plt.figure(figsize=(22, 8))
     ax = fig.add_subplot(2, 1, 1)
     for (naam, m), c in zip(runs.items(), ("#444444", "#d95f02")):
-        t, y = uurgemiddelde(m.ts, "gpu_gebruik_t.o.v._nominaal_pct")
+        t, y = uur(m.ts, "gpu_gebruik_t.o.v._nominaal_pct")
         ax.plot(t, y, color=c, lw=1.3, label=f"{naam}: piek {mt[naam]['piekbelasting_pct']:.0f}%")
     ax.set_ylabel("GPU-gebruik %")
     ax.set_ylim(0, 105)

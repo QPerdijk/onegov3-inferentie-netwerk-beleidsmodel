@@ -1,10 +1,11 @@
 # Beleidsmodel LLM-picker: gedeelde GPU-capaciteit tussen overheden
 
-> **GESIMULEERD.** Organisaties, capaciteit, vraag en tokens zijn fictief (afgeleid van de starterdata).
-> Het model zegt niets over wat juridisch is toegestaan. Alle getallen zijn aannames tenzij anders vermeld.
+> **GESIMULEERD.** Organisaties, capaciteit, vraag, tokens en tarieven zijn fictief (afgeleid van de
+> starterdata en `abm/aanbieders.csv`). Het model zegt niets over wat juridisch is toegestaan.
 
-Doel van het model: **piekbelasting op de eigen GPU-capaciteit verlagen** door werk uit te smeren over de
-tijd (avond, nacht, weekend) en over organisaties met minder bezetting, met zo min mogelijk externe routering.
+Doel: **piekbelasting op de eigen GPU-capaciteit verlagen** door werk uit te smeren over de tijd (avond,
+nacht, weekend) en over organisaties met minder bezetting, met zo min mogelijk externe routering, zonder
+dat chat (interactief) of kritiek werk trager wordt.
 
 ## Starten
 
@@ -12,109 +13,117 @@ tijd (avond, nacht, weekend) en over organisaties met minder bezetting, met zo m
 python3 -m venv .venv
 .venv/bin/pip install -r requirements.txt
 .venv/bin/python genereer_vraag.py        # (alleen nodig na aanpassen van de generator)
-.venv/bin/python experimenten.py          # alle scenario's x hefbomen, week + maand -> figuren/ en resultaten/
-.venv/bin/python ema_koppeling.py         # EMA Workbench: 60 onzekerheidsscenario's x 8 beleidsopties
-.venv/bin/python draai.py --scenario S2 --plafond 0.7 --batchvenster aan --horizon week   # de knoppen
+.venv/bin/python experimenten.py          # 5 scenario's x 24 hefboomcombinaties, week + maand
+.venv/bin/python ema_koppeling.py         # EMA Workbench: 40 onzekerheidsscenario's x 24 beleidsopties
+.venv/bin/python draai.py --scenario S2 --headroom 0.2 --batchvenster aan --grootte 2   # de knoppen
 ```
 
 | Bestand | Inhoud |
 |---|---|
-| `model.py` | Het Mesa-model: agents (vier overheden + externe markt), regels van de picker, metrics |
+| `model.py` | Mesa-model: zes aanbieders (vier overheden, onderzoek-ai, eu-cloud), regels van de picker, metrics, kosten |
 | `genereer_vraag.py` | Maakt `data/vraag.csv.gz`: 30 dagen vraag per kwartier |
 | `experimenten.py` | Alle combinaties draaien en de figuren maken |
 | `ema_koppeling.py` | Koppeling met de [EMA Workbench](https://emaworkbench.readthedocs.io/) |
 | `draai.py` | Eén run met zelfgekozen hefboomwaarden naast de nulmeting |
+| `vergelijk_starter.py` | Vergelijking met de startermotor (`engine/`) |
 
 ## XLRM
 
 | | In het model |
 |---|---|
-| **X** externe factoren | Vraag (factor op alle verzoeken), piek bij één organisatie, uitval van capaciteit. In EMA als onzekerheidsruimte: `vraagfactor` 0,8-2,0, `piek_uitvoering` 1,0-2,5, `uitval_dagen` 0-4 |
-| **L** hefbomen | **Capaciteitsplafond** (100/80/70/50%) en **batchvenster** (aan/uit) |
-| **R** relaties | De regels van de picker in `InferentieNetwerk.step()` (hieronder) |
-| **M** metrics | Piek t.o.v. gemiddelde, piekbelasting, doorlooptijd kritiek en interactief, gemiste batch-deadlines, aandeel tokens extern, benutting eigen capaciteit (+ aandeel tokens bij een andere overheid) |
+| **X** externe factoren | Vraagfactor, piek bij de uitvoeringsorganisatie, uitval ministerie, extra GPU's, extra modellen. In EMA: `vraagfactor` 0,8-1,4, `piek_uitvoering` 1,0-2,0 (S2 en S4 laten zien dat daarboven geen beleid de normen haalt), `uitval_dagen` 0-4 |
+| **L** hefbomen | **Headroom** (0/10/20/30%), **batchvenster** (aan/uit), **groottebeleid** (geen / klein eerst / klein eerst + kleine batch direct) |
+| **R** relaties | De regels van de picker in `InferentieNetwerk.step()` |
+| **M** metrics | Zie onder |
 
-### Hefbomen
+## Aanbieders (zoals `abm/aanbieders.csv`)
 
-- **Capaciteitsplafond (afnameplafond):** niet-kritiek werk mag per organisatie hooguit dit deel van de
-  capaciteit gebruiken, eigen of geleend. De rest blijft vrij voor kritiek werk, zodat een organisatie
-  zeker is van eigen capaciteit. Kritiek mag 100% gebruiken.
-- **Batchvenster:** uit = batches draaien direct (naïef). Aan = batches draaien alleen doordeweeks
-  17:00-07:00 en in het weekend, gelijk verdeeld over de resterende vensterkwartieren tot de deadline, en
-  hooguit 90% van de capaciteit (de overige 10% blijft vrij voor kritiek en interactief).
-- **Wachttijdgrens: verwijderd.** Redenen: (1) de grenzen voor kritiek (0-2) en interactief (1-5 min)
-  vallen binnen één tijdstap van 15 minuten en zijn dus niet van elkaar te onderscheiden; (2) de grens
-  verschuift alleen de volgorde *binnen* een categorie (P3 naar P2), niet de totale belasting, en raakt
-  dus het doel (piek) niet; (3) het risico dat batches blijven liggen wordt al afgedekt door de
-  deadline-escalatie. Terugzetten is eenvoudig als jullie hem toch willen tonen.
-- **Routeringsdrempel en egoïsme:** op verzoek voorlopig buiten het model.
+| Aanbieder | GPU's x snelheid | Modellen | Data | Categorie | Tarief per GPU-uur |
+|---|---|---|---|---|---|
+| ministerie | 6 x 1,0 | klein, middel, embedding | openbaar, intern, vertrouwelijk | alle | 0,15 + 1,00 |
+| uitvoering | 12 x 1,25 | klein, middel, **groot**, embedding | openbaar, intern, vertrouwelijk | alle | 0,15 + 1,00 |
+| provincie | 4 x 1,0 | klein, middel, embedding | openbaar, intern, vertrouwelijk | alle | 0,15 + 1,00 |
+| gemeenten | 2 x 1,0 | klein, embedding (**geen middel**) | openbaar, intern | interactief, batch | 0,15 + 1,00 |
+| onderzoek-ai | 16 x 1,5 | klein, middel, groot | openbaar (spec: ook intern) | alleen batch, niet 08-20 uur | 0,15 + 1,00 |
+| eu-cloud | 32 x 1,25 | alle | openbaar (spec: ook intern) | alle | 4,50 |
 
-### Nulmeting (eigen inschatting)
+Werk van de eigen organisatie mag altijd op de eigen GPU's als het model er is (ook `bijzonder`).
+`bijzonder` verlaat de eigen organisatie nooit. Externe partijen krijgen alleen `openbaar` (besluit: strenger
+dan de spec). Tarieven zijn demo-aannames uit de CSV.
 
-Plafond 100%, batchvenster uit. Delen tussen de vier overheden staat aan (eigen organisatie eerst,
-daarna de overheid met de laagste bezetting). Openbare overloop van kritiek en interactief werk gaat naar
-de externe markt. Batches draaien zo snel mogelijk.
+## Hefbomen
 
-### Regels (R)
+- **Headroom (0, 10, 20, 30%)**: batchwerk en werk dat een organisatie voor ánderen uitvoert vullen
+  hooguit (1 - headroom) van de capaciteit. Eigen chat en kritiek mogen 100% gebruiken. 0% = nulmeting;
+  10% vangt de normale schommeling binnen een kwartier op; 20% dekt een chatpiek van ongeveer x1,25; 30%
+  is de bovengrens waarboven de nachtcapaciteit voor batches te klein wordt.
+- **Batchvenster**: batches alleen doordeweeks 17:00-07:00 en in het weekend, gelijk verdeeld over de
+  resterende vensterkwartieren tot de deadline, hooguit 90% van de capaciteit.
+- **Groottebeleid**: binnen categorie en prioriteit gaan kleine prompts (≤2.000 tokens) voor middel
+  (≤8.000) en groot. Wat al een kwartier wacht verliest die achterstand (geen verhongering). Variant 2:
+  kleine batchopdrachten (<2 ref-GPU-uur) draaien direct, ook buiten het venster, binnen de headroom.
+- **Wachttijdgrens, routeringsdrempel, egoïsme, uitleenplafond**: niet in het model (zie eerdere notitie).
 
-1. Volgorde: categorie (kritiek, interactief, batch), binnen de categorie prioriteit 1-3, dan aankomst,
-   dan het kleinste werk (kortste `ref_gpu_seconds`).
-2. Capaciteitsplafond, zie hierboven.
-3. Batchvenster, zie hierboven.
-4. **Deadline-escalatie:** een batch die per vensterkwartier meer dan 50% van de eigen capaciteit nodig
-   zou hebben om de deadline te halen (of geen vensterkwartieren meer heeft), mag ook overdag draaien,
-   onder kritiek en interactief. De 50% is een aanname (`--escalatie` in `draai.py`).
-5. **Pre-emption:** kritiek gaat altijd voor. Valt een lopende batch daardoor stil, dan wordt dat gelogd
-   (tijd, batch, organisatie, oorzaak). Aanname: hervatten vanaf checkpoint, dus geen werk opnieuw.
-6. **Spreiding:** past werk niet bij de eigen organisatie, dan gaat het naar de overheid met de laagste
-   bezetting in dat kwartier.
-7. **Overflow:** alleen **openbare** data mag naar de externe markt (één actor, onbeperkte capaciteit).
-   Persoonsgegevens (intern, vertrouwelijk, bijzonder) blijven binnen het netwerk van overheden. Batch
-   gaat alleen extern als de deadline in gevaar is (geëscaleerd).
-8. **Uitval:** de capaciteit van de organisatie valt weg; haar werk volgt de regels hierboven.
+## Regels (R)
 
-### Scenario's (X)
+1. Volgorde: categorie (kritiek, interactief, batch), prioriteit 1-3, (groottebeleid) grootteklasse, aankomst.
+2. Chat wordt direct verwerkt en wordt alleen door kritiek ingehaald.
+3. Headroom, batchvenster en groottebeleid zoals hierboven.
+4. **Deadline-escalatie** per batchopdracht: als de opdracht per vensterkwartier >50% van de eigen
+   capaciteit nodig zou hebben, mag hij ook overdag (en extern als hij openbaar is).
+5. **Pre-emption:** kritiek gaat voor; een batch die stilvalt wordt gelogd.
+6. **Spreiding:** eigen organisatie, dan de overheid met de laagste bezetting die model, dataklasse en
+   categorie aanbiedt, dan onderzoek-ai, dan eu-cloud.
+7. **Uitval:** capaciteit valt weg; het werk volgt de regels hierboven.
+8. **Kosten:** de vrager betaalt per GPU-uur van de uitvoerder.
+
+## Scenario's (X)
 
 | Scenario | Wat |
 |---|---|
-| S0 nulmeting | Gewone vraag, geen verstoring |
-| S1 uitval ministerie | Ministerie heeft geen capaciteit: di-do (week) of de hele tweede week (maand) |
-| S2 druk | Alle vraag x2 (aantal verzoeken en tokens), rekenbehoefte per verzoek gelijk |
-| S3 piek uitvoering | Interactieve vraag uitvoeringsorganisatie x2,5 op werkdagen 08-20 (bijv. aangifteperiode) |
+| S0 nulmeting | Gewone vraag |
+| S1 uitval ministerie | Ministerie zonder capaciteit: di-do (week) of de hele tweede week (maand) |
+| S2 druk | Alle vraag x2 |
+| S3 aangifte | Chat uitvoeringsorganisatie x1,5 op werkdagen 08-20 (haalbare aangifteperiode) |
+| S4 aangifte extreem | Chat uitvoeringsorganisatie x2,5: bewust onhaalbaar; figuur 9 laat zien hoeveel GPU's er dan bij moeten |
 
 ## Data (`data/vraag.csv.gz`)
 
-30 dagen (ma 1 t/m di 30 maart 2027), per kwartier. Kolommen zoals in het governance-document plus
-`date`: `date, slot, time, workload_id, org, tier, data_class, priority, deadline, task, requests,
-tokens_in, tokens_out, ref_gpu_seconds, description`.
+30 dagen (ma 1 t/m di 30 maart 2027), per kwartier. Kolommen: `date, slot, time, workload_id, org, tier,
+data_class, priority, deadline, task, model_class, batch_id, job_ref_gpu_seconds, requests, tokens_in,
+tokens_out, ref_gpu_seconds, description`.
 
-- Interactief: het kwartierprofiel uit de starterdata (`data/demand/werkdag.csv`), ±10% per dag,
-  weekend 20%. Prioriteit willekeurig (20% P1, 50% P2, 30% P3).
-- Kritiek: 6-10 korte opdrachten per organisatie per werkdag, vooral overdag.
-- Batch: 2-5 per organisatie per werkdag, ingediend tussen 08:00 en 17:00. 70% klein (deadline 1 dag
-  na indiening), 30% groot (deadline 1 week). Batchvolume ongeveer 35-45% van de dagcapaciteit.
-- Capaciteit (referentie-GPU's, starterdata): ministerie 6, uitvoering 15, provincie 4, gemeenten 2.
+- Interactief: kwartierprofiel uit `data/demand/werkdag.csv`, ±10% per dag, weekend 20%, prompt-grootte
+  lognormaal gespreid (σ = 0,5).
+- Kritiek en batch: per organisatie een eigen mix zoals `abm/vraag.csv`. Uitvoering: alleen intern,
+  vertrouwelijk en bijzonder, geen zoekvraag. Provincie: analyse op `groot` (moet naar uitvoering of extern).
+  Gemeenten: chat op `middel`, dat ze zelf niet hebben.
+- Batch: opdrachten (`batch_id`) opgeknipt in stukken van hooguit 1 ref-GPU-uur; deadline klein 1 dag,
+  groot 1 week. Tokens per verzoek lognormaal per opdracht (mediaan 4.000, σ = 0,6).
 
 ## Metrics (M)
 
-Volume wordt in **tokens** (in + uit) gemeten, belasting in **% GPU-capaciteit**.
+Volume in **tokens**, belasting in **% van de nominale GPU-capaciteit van de vier overheden**.
 
 | Metric | Definitie |
 |---|---|
-| Piekbelasting | Hoogste GPU-gebruik van de vier overheden samen in één kwartier, t.o.v. nominale capaciteit |
-| Piek t.o.v. gemiddelde | Piekbelasting gedeeld door gemiddeld gebruik over de horizon |
-| Doorlooptijd kritiek / interactief | Tokengewogen tijd van aankomst tot klaar |
-| Gemiste batch-deadlines | Batches klaar na hun deadline, of nog open terwijl de deadline binnen de horizon viel |
-| Aandeel extern | Tokens uitgevoerd door de externe markt / alle verwerkte tokens |
-| Benutting eigen capaciteit | Gemiddeld GPU-gebruik van de overheden |
+| P95- en piekbelasting | 95e percentiel en maximum van de kwartierbelasting |
+| Org-kwartieren >90% vol | Aandeel kwartieren waarin een organisatie geen 10% headroom meer had |
+| Chat binnen 10 s, kritiek binnen 5 s | Tokengewogen aandeel binnen de norm (ook per organisatie) |
+| Gemiste batch-deadlines | Opdrachten (niet stukken) die te laat of nog open zijn |
+| Max. achterstand chat + kritiek | Grootste onverwerkte chat/kritiek na een kwartier, in ref-GPU-uur (onhaalbaarheid) |
+| Aandeel extern / eu-cloud | Tokens bij onderzoek-ai en eu-cloud |
+| Kosten (totaal, extern, per organisatie, per mld tokens) | GPU-uren x tarief van de uitvoerder |
+| Benutting | Gemiddeld GPU-gebruik van de overheden (24/7 en kantooruren) |
+
+Doorlooptijd van een verzoek: rekentijd van één prompt + wachten in de rij (M/M/c-benadering van
+Sakasegawa bij de bezetting van dat kwartier) + overdracht (0,5 s andere overheid, 1 s extern) +
+k x 900 - 450 s als het k kwartieren doorschuift.
 
 ## Beperkingen
 
-- Werk is "vloeibaar": een opdracht kan over alle GPU's van een organisatie verdeeld worden. Wachten
-  binnen een kwartier wordt geschat uit de volgorde. "Kritiek binnen 5 seconden" is op deze
-  tijdstap niet hard te meten; we rapporteren de doorlooptijd in seconden.
-- Geen modelkeuze per organisatie, geen VRAM of laadtijden. De externe markt heeft onbeperkte capaciteit.
-- Op een horizon van een week lopen grote batches (deadline 1 week) deels door na het einde. Dat
-  verlaagt het gemiddelde gebruik en dus ook "piek t.o.v. gemiddelde". De maand heeft daar minder last van.
-- Bij overbelasting (S2) zit het gebruik lang op 100%. "Piek t.o.v. gemiddelde" wordt dan laag terwijl
-  de situatie slecht is: lees die metric altijd samen met wachttijd en gemiste deadlines.
+- Werk is vloeibaar: een stuk kan binnen een kwartier over meerdere aanbieders verdeeld worden. Geen VRAM
+  of laadtijden.
+- Kosten tellen alleen uitgevoerd werk; uitgesteld werk na de horizon telt niet mee. Vergelijk daarom ook
+  "kosten per mld tokens".
+- Op een week lopen grote batches (deadline 1 week) deels door na het einde.

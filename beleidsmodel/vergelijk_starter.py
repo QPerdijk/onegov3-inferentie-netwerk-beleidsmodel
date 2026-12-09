@@ -22,6 +22,7 @@ from model import ORGANISATIES, Beleid, InferentieNetwerk, scenarios  # noqa: E4
 
 HERE = Path(__file__).resolve().parent
 SITE = {"ministerie": "min-rc1", "uitvoering": "uvo-rc1", "provincie": "prov-dc1", "gemeenten": "gem-shared"}
+REF = {o: g * s for o, (g, s) in ORGANISATIES.items()}   # referentie-GPU's per organisatie
 KLEUR = {"ministerie": "#1b9e77", "uitvoering": "#d95f02", "provincie": "#7570b3", "gemeenten": "#e7298a"}
 
 
@@ -30,7 +31,7 @@ def vraagprofiel(rows, tiers):
     for r in rows:
         if r["tier"] in tiers:
             d[(r["org"], int(r["slot"]) // 4)] += float(r["ref_gpu_seconds"])
-    return {o: np.array([d[(o, h)] / (g * 3600) * 100 for h in range(24)]) for o, g in ORGANISATIES.items()}
+    return {o: np.array([d[(o, h)] / (g * 3600) * 100 for h in range(24)]) for o, g in REF.items()}
 
 
 def startermotor():
@@ -76,7 +77,7 @@ def main():
     # F. Waar het weekgemiddelde vandaan komt
     g = np.array(m.ts["gpu_gebruik_t.o.v._nominaal_pct"])
     wd = g[: 5 * 96].reshape(5, 96)
-    tot_s = sum(starter[o] * ORGANISATIES[o] for o in ORGANISATIES) / sum(ORGANISATIES.values())
+    tot_s = sum(starter[o] * REF[o] for o in REF) / sum(REF.values())
     balken = [("ons: werkdag\n08-18", wd[:, 32:72].mean()), ("ons: werkdag\n00-06", wd[:, :24].mean()),
               ("ons: werkdag\n24 uur", wd.mean()), ("ons: weekend", g[5 * 96:].mean()),
               ("ons: week\n(= benutting)", g.mean()), ("starter: werkdag\n24 uur", tot_s.mean())]
