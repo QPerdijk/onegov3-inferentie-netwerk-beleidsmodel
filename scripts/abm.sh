@@ -9,7 +9,8 @@ case "$action" in
   setup)
     python3 -c 'import sys; assert sys.version_info >= (3, 12), "Python 3.12 of nieuwer nodig"'
     python3 -m venv abm/.venv
-    "$python_abm" -m pip install -r abm/requirements.txt
+    # Eén expliciete externe library; pandas wordt door Mesa meegeïnstalleerd.
+    "$python_abm" -m pip install mesa==3.5.2
     ;;
   check|calendar-check|run)
     if [[ ! -x "$python_abm" ]]; then
@@ -46,17 +47,17 @@ import datetime as dt
 import json
 import sys
 from pathlib import Path
-from abm.model import InferenceNetwork, annual_factors
+from abm.model import InferenceNetwork
 model = InferenceNetwork()
 reference = json.loads(Path(sys.argv[1]).read_text())
 for date, expected in reference.items():
-    actual = annual_factors(dt.date.fromisoformat(date), model.year_config, list(model.organisations))
+    actual = model.day_factors[date]
     if actual != expected:
         raise SystemExit(f"FAIL: jaarfactoren verschillen op {date}")
 print(f"OK: alle {len(reference)} kalenderdagen zijn gelijk aan het eerdere jaarmodel.")
 PY
     elif [[ "$action" == check ]]; then
-      "$python_abm" -m unittest discover -s abm/tests -v
+      "$python_abm" -m unittest discover -s tests -p test_abm.py -v
       echo "OK: ABM-controles geslaagd."
     else
       "$python_abm" -m abm.model_run "$@"

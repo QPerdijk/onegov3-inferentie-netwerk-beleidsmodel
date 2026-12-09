@@ -1,219 +1,253 @@
-# Eerste Mesa-ABM van het Overheid Inferentie Netwerk
+# Zelfstandige ABM-versie van het Overheid Inferentie Netwerk
 
-**GESIMULEERD.** Vier fictieve organisaties maken werkitems uit de bestaande dataset en voeren ze zelf
-uit of vragen via een router hulp aan een partner. Aanbod en prijs reageren op de eigen openstaande
-vraag. Er zijn geen echte GPU's, modelaanroepen, persoonsgegevens of HTTP-gatewayverbindingen.
+**GESIMULEERD.** Dit model voert geen echte AI-verzoeken uit. Organisaties, vraag, prestaties en kosten
+zijn fictieve demonstratiegegevens. Kalenderdagen zijn controleerbaar; vraaggroei en piekhoogten zijn
+verzonnen aannames. Het model bepaalt niet wat juridisch is toegestaan.
 
-Dit is een zelfstandige eerste versie op basis van Python en Mesa 3.5.2. De bestaande app en
-startermotor blijven beschikbaar. Het ABM importeert geen code uit `engine/` of `backend/`.
+## De volledige map
 
-## Draaien en controleren
-
-Voer vanaf de repo-root uit, met Python 3.12 of nieuwer:
-
-```bash
-bash scripts/abm.sh setup                    # eigen omgeving: abm/.venv
-bash scripts/abm.sh check                    # gedragscontroles, eindigt met OK of FAIL
-bash scripts/abm.sh calendar-check           # alle dagen vergelijken met het eerdere jaarmodel
-bash scripts/abm.sh run --hours 48            # korte vergelijking van twee scenario's
-bash scripts/abm.sh run                       # lokaal en delen, volledig kalenderjaar
-bash scripts/abm.sh run --max-share 0.10      # vergelijk met een uniform deelplafond van 10%
+```text
+abm/
+  agents.py          # Organisaties en Item: eigenschappen, aanbod en acceptatie
+  model.py           # CSV lezen, router, uurstappen, voortgang, kosten en metrics
+  model_run.py       # Starten, scenario's vergelijken en uitvoer opslaan
+  README.md          # Werking, bronnen, aannames en het contract voor nieuwe AI-data
+  aanbieders.csv     # Capaciteit, modellen, voorwaarden en kostcomponenten
+  vraag.csv          # Dagelijkse werkbundels en expliciete dagfactoren
 ```
 
-Standaard krijgt iedere run een nieuwe map onder `results/abm/`. Deze uitvoer en de Python-omgeving
-staan niet in Git. Met `--out results/abm/mijn-proef` kies je zelf een nieuwe uitvoermap.
-Een bestaande uitvoermap wordt geweigerd, zodat eerdere resultaten behouden blijven.
+Deze zes bestanden zijn voldoende om het model te kopiëren en elders te draaien. Er wordt tijdens de
+run geen YAML, bestand in `data/`, backend of startermotor ingelezen. Tests en hulpscripts staan buiten
+deze map. De geïnstalleerde `.venv/` en gegenereerde `results/` zijn lokale hulpmappen, geen brondata.
 
-Overige opties: `--mode local|sharing|compare`, `--seed 123`, `--config abm/config.yaml`, `--hours 8760`.
-Zonder `--hours` wordt de lengte van het kalenderjaar gebruikt, dus ook een schrikkeljaar kan.
-`calendar-check` vereist ook de reeds ingerichte `backend/.venv`, omdat die controle het eerdere
-jaarmodel als onafhankelijke referentie uitvoert. Het ABM zelf heeft die omgeving niet nodig.
+## Starten
 
-## De drie Python-hoofdbestanden
-
-| Bestand | Verantwoordelijkheid |
-|---|---|
-| `agents.py` | `Item`, parent class `OverheidsAgent`, subclasses `Gemeente`, `Ministerie`, `Uitvoeringsorganisatie`, `Provincie` |
-| `model.py` | `InferenceNetwork(mesa.Model)`, kalender, `Router`, uurstappen, boekhouding en metrics |
-| `model_run.py` | CLI, bevroren invoerkopie, scenariovergelijking en export |
-
-De organisatieagents erven van `mesa.Agent`. Items zijn passieve werkobjecten, geen aparte Mesa-agents.
-Commentaar en docstrings leggen de eenheden, aannames, beslisregels en fasen uit. Gedragscontroles staan
-apart in `tests/test_abm.py`. De Python-bestanden zijn ook vanuit een notebook te importeren.
-
-## Aansluiten op een app
-
-De ABM-versie wordt aangeboden op branch `codex/abm-eerste-versie`. Maak de app op een eigen branch
-vanaf die versie, bijvoorbeeld:
+Nodig: Python 3.12+ en Mesa 3.5.2. Mesa installeert zijn eigen afhankelijkheden, waaronder pandas.
+Vanuit deze map:
 
 ```bash
-git fetch origin
-git switch -c codex/abm-app origin/codex/abm-eerste-versie
+python3 -m venv .venv
+.venv/bin/python -m pip install mesa==3.5.2
+.venv/bin/python model_run.py --hours 48 --mode compare
+.venv/bin/python model_run.py --mode compare
+```
+
+Vanuit de teamrepo kan ook:
+
+```bash
 bash scripts/abm.sh setup
-bash scripts/abm.sh run --mode compare --hours 48 --out results/abm/app-proef-001
+bash scripts/abm.sh check
+bash scripts/abm.sh calendar-check
+bash scripts/abm.sh run --hours 48
 ```
 
-Laat een app-backend de CLI als aparte job starten vanuit de repo-root met `abm/.venv/bin/python -m
-abm.model_run`. Gebruik een unieke uitvoermap per job. Zo kan de bestaande backend zijn eigen omgeving
-blijven gebruiken en blokkeert een volledige jaarberekening niet de webrequest. Meld een run pas als
-geslaagd als het proces exitcode 0 heeft; `summary.json` wordt vóór enkele CSV-exports geschreven.
+De laatste controle vergelijkt de opgeslagen dagfactoren met het eerdere jaarmodel. Alleen die
+extra vergelijking vereist de bestaande backend-omgeving. De gewone ABM-run heeft die niet nodig.
 
-Lees daarna `comparison.json` voor de scenariovergelijking, de `summary.json` per scenario voor
-kengetallen, `organisations-hourly.csv` voor grafieken en `flows.csv`/`settlement.csv` voor matrices.
-`items.csv.gz` bevat itemdetails met aantallen, tokens en rekenwerk. `routes.csv.gz` verklaart de
-bestemming. De app moet `simulated` en de beperkingen zichtbaar houden. Alle berekeningen zijn lokaal;
-de branch bevat geen gegenereerde resultaten of Python-omgeving.
+Opties: `--data-dir <map-met-de-twee-CSV's>`, `--hours 48`, `--seed 123`, `--max-share 0.25`,
+`--out <nieuwe-uitvoermap>`, `--mode local|federation|sharing|compare`. Standaard gaat uitvoer naar een
+unieke map onder `abm/results/`. Bestaande uitvoermappen worden geweigerd. `--max-share` past alleen
+het overheidsdeelplafond aan in de bevroren uitvoerkopie, nooit de oorspronkelijke data.
 
-## Dataset en jaarverloop
+## Wat is de herkomst?
 
-Een organisatieagent maakt **één Item per eigen datasetrij per dag**. De bestaande dataset bevat
-kwartierbundels: een Item vertegenwoordigt daarom vaak meerdere verzoeken. `requests` bewaart dat
-aantal, `work` de hoeveelheid referentiecompute. Dit is een eerste ontwerpkeuze, geen eis van Mesa.
+De drie Python-bestanden zijn door Codex geschreven op verzoek van Bruce en het team. Het is geen
+kopie van de startermotor. De headers en docstrings benoemen de inspiratie en de nieuwe keuzes.
 
-### Grootte van een verzoek of batch
-
-Grootte telt al mee in de hoeveelheid benodigde compute. De input heeft totale input- en outputtokens
-per bundel. De gekozen modelklasse heeft voor ieder type token een fictieve rekenkost:
-
-```text
-work_ref_gpu_hours = (tokens_in / 1000 × gpu_s_per_1k_in
-                   + tokens_out / 1000 × gpu_s_per_1k_out) / 3600
-```
-
-`Item.tokens_in` en `Item.tokens_out` bewaren die totale tokenaantallen, `Item.requests` het aantal
-verzoeken, `Item.work` het totale rekenwerk en `Item.remaining` het resterende werk. De itemexport bevat
-ook tokens en referentie-GPU-uren per verzoek, zodat een app bundelomvang en individuele verzoekgrootte
-apart kan tonen. De waarden per verzoek zijn gemiddelden binnen de bundel.
-
-Een referentie-GPU-uur staat voor het werk van één referentie-GPU gedurende één uur. Het is geen token,
-geen itemteller en geen vaste doorlooptijd: snelheid en parallelle capaciteit bepalen hoeveel werk een
-locatie per uur kan uitvoeren. Tarieven worden omgerekend naar de echte GPU-uren van die locatie.
-
-Voorbeeld uit de fictieve gewone werkdag, vóór jaarfactoren: de batch voor bezwaarschriften bevat
-1.500.000 classificatieverzoeken, 2.250.000.000 inputtokens en 30.000.000 outputtokens. Samen kost dat
-14,17 referentie-GPU-uren. Een afzonderlijk classificatieverzoek in die bundel is relatief klein; de
-batch is groot door het aantal verzoeken. De urgentie `batch` geeft op zichzelf geen groottefactor.
-Alle tokenkostprijzen zijn aannames uit `data/network.yaml`, geen gemeten modelprestaties.
-
-De vier kwartieren worden ondergebracht in hun uur (`slot // 4`). Alle bundels in dat uur gelden als
-beschikbaar aan het begin van de uurstap. We modelleren geen volgorde of precieze latentie binnen een
-uur en doen geen uitspraken over seconden-SLA's. Capaciteit is gedurende het uur deelbaar over items.
-
-Het startjaar en de vraagfactoren komen uit `config/jaar.yaml`. Groei, weekdag, feestdag, vakanties en
-overlappende pieken volgen de kalenderberekening uit het eerdere `backend/app/year.py`, inclusief de
-afronding op vier decimalen. Daarna worden aantallen en tokens afgerond zoals in de oude
-`apply_overlays()`. Rekenwerk wordt opnieuw bepaald uit tokens en modelklasse; de informatieve kolom
-`ref_gpu_seconds` wordt niet als zelfstandige waarheid gebruikt.
-
-De kalenderfeiten en de verzonnen piekhoogten blijven in het invoerbestand afzonderlijk gelabeld als
-`feit` en `aanname`. Capaciteiten, vraag, tarieven en alle gedragsverschillen zijn fictief.
-
-## Organisaties, gedrag en onderhandelingsmacht
-
-Capaciteit, modellen, acceptatieregels en basisprijzen komen uit `data/network.yaml`. Deze eerste versie
-gebruikt de vier overheidslocaties, één per organisatie. Onderzoek en commerciële aanbieders doen nog
-niet mee. Daardoor kan een lokale nulmeting bijvoorbeeld werk weigeren dat alleen bij een partner een
-passend model vindt. Vergelijk dus ook het geweigerde werk, niet alleen wachttijd van afgerond werk.
-
-De aannames voor gedrag en kostprijzen staan in `abm/config.yaml`. De subclasses hebben verschillende
-standaardparameters voor korting en schaarsteopslag; die zijn configureerbaar. Dit zijn **geen gemeten
-machtsposities van echte overheden**. Hun effect is concreet: ze veranderen de aangeboden prijs en
-kunnen bepalen of een koper een aanbod accepteert of wacht.
-
-Per uur publiceert iedere agent een aanbod op basis van zijn eigen openstaande vraag:
-
-```text
-capaciteit_ref = aantal_GPU's × speed_factor × beschikbaarheidsaandeel
-hard_deelplafond = capaciteit_ref × max_share
-aanbod = min(hard_deelplafond, max(0, capaciteit_ref - eigen_open_werk × own_protection))
-```
-
-`max_share` geldt voor **alle andere agents samen per uur**. Zonder override geldt `max_external_share`
-uit het netwerkbestand. Het aandeel is een plafond, geen verplichting om het ook te leveren. Ook kritiek
-werk kan dit maximum niet passeren. Eigen werk en partnerwerk gebruiken samen dezelfde fysieke capaciteit.
-
-De onderhandelde prijs is een eenvoudige expliciete formule:
-
-```text
-druk = min(1, eigen_open_werk / capaciteit_ref)
-aanbiedingsprijs = basistarief × (1 + scarcity_markup × druk)
-prijs = aanbiedingsprijs × max(min_price_fraction, 1 - korting_van_koper) × urgentiefactor
-```
-
-De koper weigert prijzen boven zijn geconfigureerde kooplimiet maal dezelfde urgentiefactor. Dit is een
-eerste model van onderhandelingsmacht, geen iteratieve veiling of lerende strategie. Publieke prioriteit
-blijft belangrijker dan macht of betalingsbereidheid.
-
-## Router en lokale verantwoordelijkheid
-
-De router bemiddelt tussen gesimuleerde lokale gateways. `OverheidsAgent.accepts()` is het lokale
-acceptatiebesluit. Deze simulatie gebruikt functies, geen HTTP. Een route is expliciet zichtbaar als
-`organisatie/intern -> router -> partner/intern`, of alleen de lokale gateway.
-
-1. Harde filters: dataclass, passende modelklasse en lokale acceptatie van urgentie en dataclass.
-2. Behandel eerst kritiek, dan interactief, dan batch. Binnen een prioriteit gaat oudere vraag voor;
-   gelijktijdige items hebben een reproduceerbaar lotnummer, zodat een organisatienaam geen voorrang geeft.
-3. Gebruik passende vrije eigen capaciteit eerst. Dit geldt ook voor batch.
-4. Kies anders de toegestane, betaalbare partner met de laagste prijs per referentie-GPU-uur.
-5. Voer alleen uit wat binnen vrije capaciteit én het gepubliceerde aanbod past. Boek dat direct af.
-
-Een item krijgt bij zijn eerste uitvoering één vaste uitvoerder. Gedeeltelijk werk blijft daar en kan
-volgende uren doorgaan; het wordt niet gekopieerd of tussentijds verplaatst. Dataclass `bijzonder` blijft
-altijd binnen de eigen organisatie. Geen toegestane model/bestemmingscombinatie betekent `geweigerd`.
-Tijdelijke schaarste of een te hoge prijs betekent wachten. De reden staat in de uitvoer.
-
-Alle open items lopen door tussen dagen, ook als ze te laat zijn. De batchdeadlines en het maximum van
-120 uur komen uit `config/variants/batchplanning.yaml`. Het plafond begrenst de afgesproken deadline,
-niet de bewaartijd van een item. Er is geen deadlinevoorrang en geen automatische verwijdering.
-Kritiek en interactief hebben in dit uurmodel een expliciete aangenomen deadline van één uur.
-Deze nieuwe router is niet de oude starterrouter: onder meer de oude switchingtol en reserve zijn niet
-overgenomen. De regels hierboven beschrijven het ABM volledig.
-
-## Kosten, uitvoer en noemers
-
-Referentie-GPU-uren zijn de gedeelde werkeenheid. Echte GPU-uren = referentie-GPU-uren / speed_factor.
-Tarief en operationele kosten gelden per echte GPU-uur. Een fictieve vaste kostprijs geldt per beschikbare
-GPU-uur, ook bij onbenutte capaciteit. Die vaste en variabele kostprijzen zijn extra ABM-aannames.
-
-Verrekening gebeurt per werkelijk verwerkt stukje partnerwerk: dezelfde euroboeking is een uitgave bij
-de koper en een ontvangst bij de aanbieder. Onderlinge betalingen zijn geen extra netwerkkosten.
-`resource_cost_eur` bevat vaste en variabele kosten, zonder interne betalingen dubbel te tellen.
-
-| Uitvoer per scenario | Inhoud |
+| Onderdeel | Wie bepaalde dit of waar komt het vandaan? |
 |---|---|
-| `summary.json` | Totalen, organisaties, groepscijfers, werkstromen, geldstromen en beperkingen |
-| `hours.csv` | Open items en resterend werk aan het einde van ieder uur |
-| `organisations-hourly.csv` | Per agent capaciteit, aanbod, uitgevoerd eigen/partnerwerk, beginwachtrij en cumulatieve verrekening |
-| `items.csv.gz` | Ieder item precies eenmaal, bij afronding/weigering of als open eindstand |
-| `routes.csv.gz` | Eerste toewijzing van ieder gestart item, inclusief gatewaypad en reden |
-| `settlement.csv` | Bruto schuld van iedere afnemer aan iedere aanbieder, in geld en compute |
-| `flows.csv` | Uitgevoerd werk en afgeronde verzoeken per herkomst/bestemming |
-| `groups.csv` | Vraag en uitkomsten per organisatie, urgentie en dataclassificatie |
+| Python/Mesa, drie hoofdbestanden, parent class, vier overheidsrollen | Opdracht van Bruce/team in dit gesprek |
+| Onderzoeksinstanties en commerciële aanbieders | Toegevoegd op expliciet verzoek van Bruce |
+| Eén uur per stap, één jaar, verzoekgrootte en deelplafonds | Opdracht van Bruce/team; de uurstap is expliciet behouden |
+| Geen winstprikkel bij overheid/onderzoek | Bruce vroeg schaarsteopslag en winstgerichte invulling te verwijderen |
+| Commerciële factuur apart als externe inkoop | Mijn voorstel toen Bruce vroeg wat realistisch is; fictief contracttarief, geen opslag door het netwerk |
+| Organisaties, GPU-aantallen, snelheid, modellen, energie, beschikbaarheid, acceptatie | Starter [`data/network.yaml`](https://github.com/govtechnl/onegov3-inferentie-netwerk/blob/c81608d/data/network.yaml) |
+| Rekenwerk uit input/outputtokens | Idee/formule uit starter [`tooling/inferentienet/model.py`](https://github.com/govtechnl/onegov3-inferentie-netwerk/blob/c81608d/tooling/inferentienet/model.py), `Model.ref_gpu_seconds`; coëfficiënten uit network.yaml |
+| Dataklassen, commerciële waarborgen, prioriteitsvolgorde en taak/modelkeuze | Starter [`data/policy.yaml`](https://github.com/govtechnl/onegov3-inferentie-netwerk/blob/c81608d/data/policy.yaml), `data_classes`, `tiers`, `task_models`; harde filters ook in [`router.py`](https://github.com/govtechnl/onegov3-inferentie-netwerk/blob/c81608d/tooling/inferentienet/router.py) |
+| Dagelijkse bundels met aantallen en tokens | Starter [`data/demand/werkdag.csv`](https://github.com/govtechnl/onegov3-inferentie-netwerk/blob/c81608d/data/demand/werkdag.csv); toelichting in [`data/demand/README.md`](https://github.com/govtechnl/onegov3-inferentie-netwerk/blob/c81608d/data/demand/README.md) |
+| Jaarfactoren: groei, vakanties en pieken | Eerder door mij gebouwd op Bruce's verzoek: teamrepo `config/jaar.yaml` en `backend/app/year.py`, functie `day_plan`. Geen onderdeel van de oorspronkelijke starter |
+| Batchdeadlines | Eerdere teamvariant `config/variants/batchplanning.yaml`, gebouwd op Bruce's verzoek; ingevuld als `max_delay_s` in vraag.csv |
+| Eigenbescherming 0.75 en demo-kosten 0.15 vast + 1.00 variabel | Door mij bedachte eerdere demo-aannames; niet door het team gemeten of als echte kostprijs vastgesteld. In CSV expliciet als aanname gelabeld |
+| Aanbodformule, huidige lokale-eerst-router en boekhouding | Mijn implementatie. Geen optimale oplossing bewezen. Datagrenzen en kostendeling zijn expliciet; beperkingen hieronder |
+| `mesa.Agent`, `mesa.Model`, `DataCollector` | Externe [Mesa-library](https://mesa.readthedocs.io/v3.5.2/), geen door ons geschreven frameworkcode |
+| Invoerkopieën, SHA-256, streaming CSV/JSON en tests | Door mij geschreven om uitvoering en controle reproduceerbaar te maken |
 
-Lege gebeurtenislogs of verrekenmatrices krijgen geen CSV-bestand. De JSON bevat altijd de bijbehorende
-lijsten. `inputs/` bewaart de volledige gebruikte invoer; `sources.json` bevat de bronpaden en SHA-256's.
-Herhaal met `--config results/abm/<run>/inputs/config.yaml`, dezelfde seed en dezelfde horizon.
+De starterlinks verwijzen naar de eerder overgenomen snapshot `c81608d`, niet naar onbekende nieuwe
+upstreamwijzigingen. In `docs/challenge/` staat de oorspronkelijke naslagkopie. De Nederlandse
+`resources/OneGov3_Challenge_Brief_Overheid_Inferentie_Netwerk.pdf` is leidend; criteria staan in
+`docs/challenge/docs/judging-criteria.md`. De documenten verplichten onze eigen demo-kostprijzen niet.
 
-De gemiddelde/piekwachtrij is de openstaande eigen vraag **na aankomst, vóór uitvoering** per uur,
-inclusief gedeeltelijk uitgevoerd werk. Wachttijd = eerste startuur minus aankomstuur. Doorlooptijd =
-einduur van afronding minus aankomstuur. Gemiddelden wegen met het aantal verzoeken en gelden uitsluitend
-voor afgeronde bundels. Niet-afgeronde en geweigerde items en hun resterende werk staan apart.
+## CSV 1: aanbieders.csv
 
-`own_demand_*_share` gebruikt alle eigen aangevraagde compute of verzoeken als noemer. De lokale en
-externe aandelen tellen bij open of geweigerd werk dus niet op tot 100%. `executed_for_*_share` gebruikt
-alle werkelijk uitgevoerde compute als noemer; de verzoekaandelen gebruiken afgeronde verzoeken.
-`request_equivalents` in werkstromen verdeelt het aantal verzoeken naar rato van verwerkt werk en is
-bij gedeeltelijke bundels een rekenequivalent, geen telling van individueel afgeronde verzoeken.
+**Eén regel per aanbieder/modelcombinatie.** Een aanbieder met vier modellen heeft dus vier regels.
+De gedeelde locatievelden moeten gelijk zijn. De code telt de GPU-capaciteit maar eenmaal per
+`provider_id`; verschillende modelregels creëren geen extra GPU's.
 
-## Controles en vervolg
+| Kolommen | Inhoud en eenheid |
+|---|---|
+| `provider_id`, `name` | Uniek organisatie-ID en leesbare naam |
+| `role` | `gemeente`, `ministerie`, `uitvoeringsorganisatie`, `provincie`, `onderzoek` of `commercieel` |
+| `kind` | `overheid`, `onderzoek` of `commercieel`; moet overeenkomen met de rol |
+| `gpus`, `speed_factor` | GPU-aantal en snelheid tegenover een referentie-GPU; snelheid moet positief zijn |
+| `model_id`, `model_class` | Beschikbaar model en zijn klasse, bijvoorbeeld `nl-klein-8b` / `klein` |
+| `gpu_s_per_1k_in`, `gpu_s_per_1k_out` | Referentie-GPU-seconden per 1.000 input-/outputtokens. Dezelfde modelklasse heeft overal dezelfde referentiekosten |
+| `max_share` | Maximale fractie van de beschikbare compute voor alle andere organisaties samen, van 0 tot 1 |
+| `own_protection` | Fractie van de eigen openstaande vraag die het aanbod verlaagt, van 0 tot 1; huidige 0.75 is mijn aanname |
+| `fixed_eur_per_gpu_hour` | Aangenomen vaste kosten per beschikbare echte GPU-uur, overheid/onderzoek |
+| `operating_eur_per_gpu_hour` | Aangenomen variabele kosten per gebruikte echte GPU-uur, overheid/onderzoek |
+| `external_tariff_eur_per_gpu_hour` | Opgegeven factuurtarief, uitsluitend verplicht voor commercieel; publieke verrekening gebruikt dit veld niet |
+| `kwh_per_gpu_hour` | Energie per gebruikte echte GPU-uur, voor rapportage |
+| `accepts_data_classes`, `accepts_urgencies` | Toegestane waarden, gescheiden door puntkomma's |
+| `properties` | Waarborgen, gescheiden door puntkomma's, bijvoorbeeld `eu_jurisdiction;no_training;zdr` |
+| `window_start_h`, `window_end_h`, `window_share` | Eén dagelijks afwijkend beschikbaarheidsvenster en beschikbare fractie. Alle drie leeg betekent de hele dag beschikbaar |
+| `source`, `fact`, `assumption` | Herkomst, gecontroleerd feit en verzonnen/schatting. `source` en ten minste één van de laatste twee zijn verplicht |
 
-`bash scripts/abm.sh check` test onder meer het gedeelde plafond over meerdere afnemers, bescherming
-van bijzondere data, prioriteit, doorlopende gedeeltelijke uitvoering, prijsonderhandeling en geldbehoud.
-Ook tijdens iedere uurstap controleert het model behoud van werk, capaciteit en sluitende verrekening.
+Voor commercieel zijn de interne vaste/variabele kosten leeg: die kennen we niet en verzinnen we
+niet. De voorbeeldprijzen en prestaties van de starter zijn eveneens fictief. Een uurtarief is een
+factuureenheid; de berekening rekent de gebruikte GPU-seconden proportioneel naar die eenheid om.
 
-Voor de inlevering blijven de gatewaydemonstratie, juridische keuze en governance-schets nodig. Deze
-eerste CLI-simulatie maakt de allocatieregels en gesimuleerde gatewaypaden zichtbaar, maar is nog geen
-integratie met de bestaande frontend of echte gateways. De keuze voor een juridisch vehikel is niet
-door het ABM vastgesteld. Zie de challengecriteria M1 tot en met M5 en S2.
+De huidige onderzoeksaanbieder accepteert alleen batch en heeft van 08:00 tot 20:00 geen beschikbaar
+inference-aanbod. Dat komt uit de fictieve starterdata, niet uit informatie over een echte instelling.
 
-Mesa API-referentie: [eerste model](https://mesa.readthedocs.io/v3.5.2/tutorials/0_first_model.html).
+## CSV 2: vraag.csv
+
+Er zijn **twee duidelijk benoemde recordtypen in hetzelfde bestand**. Daardoor blijven zowel de
+basisvraag als het hele jaarverloop expliciete invoer, zonder extra verborgen configuratiebestanden.
+
+### `record_type=workload`: dagelijkse basisbundel
+
+| Kolommen | Inhoud |
+|---|---|
+| `id` | Uniek bundel-ID in het dagelijkse profiel |
+| `organisation` | ID van de overheidsorganisatie die deze bundel aanmaakt |
+| `urgency`, `priority` | `kritiek`/1, `interactief`/2 of `batch`/3. Hogere betalingsbereidheid geeft geen voorrang |
+| `data_class` | `openbaar`, `intern`, `vertrouwelijk` of `bijzonder` |
+| `task`, `model_class` | Soort werk en vereiste modelklasse. De CSV maakt de modelkeuze expliciet |
+| `hour` | Aankomstuur 0 tot en met 23 |
+| `requests` | Aantal verzoeken in deze bundel, niet het aantal items |
+| `tokens_in`, `tokens_out` | Totale tokens van alle verzoeken in de bundel, geen waarden per verzoek |
+| `max_delay_s` | Toegestane extra vertraging na het einde van het aankomstuur; seconden, niet uren |
+| `description` | Optionele uitleg van de taak/batch |
+| `source`, `fact`, `assumption` | Herkomst en onderscheid tussen feit en aanname |
+
+`date` en `factor` zijn bij dit recordtype leeg. Iedere dag wordt dit profiel herhaald met de
+bijbehorende dagfactor. Eén CSV-bundel wordt één Item. De voorbeelddata bewaren de oorspronkelijke
+kwartierbundels als afzonderlijke regels met hetzelfde uur, zodat aantallen en tokenafronding uit het
+eerdere jaarmodel behouden blijven. Nieuwe AI-data mogen echte uurbundels gebruiken; pas dan de
+interpretatie van aantallen items aan, niet de totale aantallen verzoeken of tokens.
+
+### `record_type=day_factor`: kalenderfactor
+
+Vul `id`, `date` (`YYYY-MM-DD`), `organisation`, `urgency`, `factor` en de herkomstvelden in. Alle
+workload-specifieke velden blijven leeg. Er is **één factor per dag, afnemer en urgentie** nodig, ook
+wanneer die factor gewoon 1 is. Ontbrekende dagen worden geweigerd, niet stilzwijgend aangevuld.
+
+De 4.380 voorbeeldfactoren (365 × 4 organisaties × 3 urgenties) zijn vooraf berekend met het eerdere
+jaarmodel. De CSV bevat het resultaat; de ABM-code berekent geen extra verborgen pieken of vakanties.
+Het jaar wordt uit deze datums afgeleid. Een volgend jaar, ook een schrikkeljaar, vraagt een volledige
+nieuwe factorreeks. `description` kan het betreffende evenement noemen.
+
+De CSV heeft één vaste header voor beide recordtypen. Voor irrelevante velden staat een lege cel,
+niet de tekst `None`, `null` of een verzonnen nul. Bewaar CSV als UTF-8 met komma's als scheidingsteken.
+
+## Wat moet de later met AI gemaakte data nog invullen of onderbouwen?
+
+| Nog nodig | Waar moet het in de CSV komen? | Huidige status |
+|---|---|---|
+| Omvang en tijdprofiel van de vraag per organisatie, urgentie, taak en dataclass | `vraag.csv`, workload-regels: aantallen en tokens per uur | Volledig fictieve startervraag |
+| Realistische input-/outputlengte per verzoek | De bundeltotalen `tokens_in/out` gedeeld door `requests` moeten plausibel zijn | Voorbeelden uit de starter; geen gemeten verzoeken |
+| Seizoensgroei, weekenden en pieken, met reden voor de omvang | `vraag.csv`, day_factor-regels; onderbouwing in `source`/`assumption` | Eerdere verzonnen jaarfactoren |
+| GPU-capaciteit en modelspecifieke doorvoer | `aanbieders.csv`, GPU's, snelheid, modelklassen en tokenkosten | Fictieve referentieprestaties; geen echte hardwarebenchmark |
+| Afschrijving/vaste kosten en energie/beheer per gebruikte GPU-uur | Vaste/variabele kostkolommen voor overheid en onderzoek | 0.15/1.00 zijn door mij gekozen demo-getallen, geen vastgesteld kostmodel |
+| Tarief en contracteenheid van externe inkoop | Commerciële tariefkolom; bron noemt aanbieder/model/eenheid | 4.50 uit de starter is fictief. Een echte token-API vraagt een andere factuurfunctie |
+| Bereidheid om capaciteit te delen en bescherming van eigen werk | `max_share`, `own_protection`, beschikbaarheidsvenster | Deelplafonden uit starter; 0.75 eigenbescherming door mij bedacht |
+| Welke taken kunnen wachten en hoeveel? | `max_delay_s` per workload | Eerdere batchaannames; geen directe juridische termijn voor compute |
+
+AI kan synthetische data maken, maar levert daarmee geen gemeten praktijkdata. Noem schattingen
+`assumption`; zet alleen gecontroleerde openbare feiten met bron in `fact`. Geen echte verzoeken,
+persoonsgegevens, interne capaciteitscijfers of credentials opnemen. De code controleert het formaat,
+niet de waarheid van een bron. GPU-geheugen, laden van modellen en individuele aankomsttijden ontbreken
+nog in het model; extra CSV-kolommen laten die aspecten niet vanzelf meerekenen.
+
+## Tijd, verzoekgrootte en kostendeling
+
+Een stap is **één uur**: 8.760 stappen in 2027. Intern zijn werkbudget en resterend werk GPU-seconden.
+
+```text
+capaciteit_per_uur = GPU's × speed_factor × beschikbaarheidsaandeel × 3600
+werk = tokens_in / 1000 × gpu_s_per_1k_in + tokens_out / 1000 × gpu_s_per_1k_out
+echte_GPU_seconden = referentiewerk / speed_factor
+```
+
+Een grote batch telt dus naar aantal en tokenomvang mee, ook wanneer het één Item is. Het label batch
+is urgentie, geen willekeurige groottefactor. De simulator schat uitvoeringstijden binnen het uur uit
+het verwerkte werk en de snelheid. Alle aankomsten gelden als aan het uurbegin: dit is geen bewijs van
+werkelijke responstijden van individuele gebruikers. Normen worden als extra vertraging na het uur
+geïnterpreteerd, voortbouwend op de vensterbenadering van de starter.
+
+Overheid en onderzoek rekenen uitsluitend kosten toe aan werkelijk uitgevoerd werk:
+
+```text
+vergoeding = echte_GPU_seconden / 3600 × (vaste_kosten_per_GPU_uur + variabele_kosten_per_GPU_uur)
+```
+
+De vaste kosten van ongebruikte capaciteit blijven bij de aanbieder. Daardoor kan een publieke of
+onderzoeksaanbieder niet meer vergoed krijgen dan de eigen gemodelleerde kosten. Er zijn geen
+schaarsteopslagen, machtskortingen, prijsbodems, kooplimieten of urgentieprijsfactoren. Urgentie bepaalt
+wel de behandelvolgorde. Het commerciële contracttarief telt als externe factuur, zonder opslag door
+ons netwerk; de interne winst van dat bedrijf is onbekend en wordt niet gemodelleerd.
+
+De toestemmingsfilters zijn hard. Vertrouwelijk kan volgens de vereenvoudigde challengeclassificatie
+alleen binnen de overheidsfederatie; bijzonder blijft bij de eigenaar. Commercieel moet de vereiste
+EU-, bewaartermijn- en trainingswaarborgen hebben. De bestaande lokale-eerst-router kiest daarna de
+laagste toegestane kosten. **Verwachte afronding/deadlines sturen die keuze nog onvoldoende: dit blijft
+een aparte, bevestigde to-do.** Grote bundels blijven vanaf eerste uitvoering bij één aanbieder.
+
+## Resultaten en aansluiting voor Cenker
+
+Gebruik een eigen appbranch vanaf `origin/codex/abm-eerste-versie`. Een backend kan deze CLI als losse
+job starten met een uniek uitvoerpad. Wacht op exitcode 0 voordat de app de run als geslaagd toont.
+
+`compare` voert drie scenario's met dezelfde CSV-vraag uit: `local` (alleen eigen organisatie),
+`federation` (delen tussen overheden) en `sharing` (ook onderzoek/commercieel). Dit laat zien welk effect
+van extra modeltoegang of externe inkoop komt. Het bewijst geen superioriteit tegenover de starter.
+
+| Bestand per scenario | Inhoud |
+|---|---|
+| `summary.json` | Schema **3**, instellingen, organisatiecijfers en totalen |
+| `hours.csv`, `organisations-hourly.csv` | Uurstanden en capaciteit/werk per organisatie |
+| `slots.csv`, `organisations-slots.csv` | Stapstanden. Omdat een stap nu één uur is, dezelfde tijdresolutie |
+| `items.csv.gz` | Ieder afgerond/geweigerd/eind-open item eenmaal, inclusief tokens, werk, tijden en kosten |
+| `routes.csv.gz` | Toewijzing, providerrelatie, verrekengrondslag en reden |
+| `flows.csv`, `settlement.csv`, `groups.csv` | Herkomst/bestemming, geldstromen en uitsplitsingen |
+
+Tijd- en werkvelden hebben nu expliciet `_s` of `_ref_gpu_seconds` in hun naam. Schema 1 van de
+gepushte eerste versie gebruikte nog GPU-uren; Cenker moet de schema-3-velden gebruiken, niet alleen
+labels veranderen. De CLI-optie is nu `--data-dir`, niet `--config`. Inputkopieën bevatten de twee CSV's
+en bronhashes. Uur-/eindstanden zijn geen individuele eventtrace.
+
+`federation_eur` bevat alleen onderlinge overheidstransfers, `research_eur` en `commercial_eur` de
+externe inkoop. `public_cost_eur` = eigen resourcekosten van overheden + externe inkoop. Interne
+betalingen worden niet dubbel als netwerkkosten geteld. De interne kostprijs van commercieel is `null`.
+Wachttijdgemiddelden gelden alleen voor afgeronde verzoeken; open/geweigerd werk staat apart.
+
+Alleen gebeurtenistabellen met regels krijgen een CSV. Afwezig bestand betekent daar een lege tabel.
+De JSON bevat altijd de bijbehorende lijsten. `comparison.json` staat boven de scenariomappen.
+
+## Herhaalbare controles en historische omzetting
+
+Tests staan in `tests/test_abm.py` buiten de zelfstandige map. Ze controleren onder meer dat de zes
+kernbestanden op zichzelf draaien, modelregels geen extra GPU's creëren, bronnen en kalenderfactoren
+niet ontbreken, datagrenzen blijven gelden en publieke kosten zonder marge worden verrekend.
+
+De meegeleverde CSV's zijn eenmalig gemaakt met `scripts/export-abm-inputs.py`. Dat script leest de
+oude bestanden om de herkomst reproduceerbaar te maken; het is geen runtime-afhankelijkheid:
+
+```bash
+backend/.venv/bin/python scripts/export-abm-inputs.py --out results/abm/nieuwe-invoer-export
+```
+
+Het overschrijft geen bestaande CSV's. Vervang later dus bewust beide bestanden in deze map door de
+nieuwe AI-dataset en controleer die met `bash scripts/abm.sh check` en een korte CLI-run. Een oude
+historische run opnieuw uitvoeren vereist ook de bijbehorende codeversie. Juridisch vehikel,
+governance, gatewaydemonstratie en pitch blijven aparte teamtaken.
