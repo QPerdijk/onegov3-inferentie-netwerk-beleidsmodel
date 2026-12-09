@@ -7,6 +7,7 @@ import Gateways from "./pages/Gateways";
 import Scenario from "./pages/Scenario";
 import Verrekening from "./pages/Verrekening";
 import Regels from "./pages/Regels";
+import Jaar from "./pages/Jaar";
 
 const PAGES = [
   { id: "netwerk", label: "Netwerk", hint: "Wie heeft welke capaciteit", component: Netwerk },
@@ -14,6 +15,7 @@ const PAGES = [
   { id: "gateways", label: "Gateways", hint: "De federatie aan het werk", component: Gateways },
   { id: "scenario", label: "Scenario", hint: "Een dag afspelen", component: Scenario },
   { id: "verrekening", label: "Verrekening", hint: "Wie levert, wie betaalt", component: Verrekening },
+  { id: "jaar", label: "Jaar", hint: "Een heel jaar, met pieken", component: Jaar },
   { id: "regels", label: "Regels", hint: "Beleid en varianten", component: Regels },
 ] as const;
 type PageId = (typeof PAGES)[number]["id"];

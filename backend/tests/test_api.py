@@ -120,3 +120,42 @@ def test_bijzonder_stays_home_through_the_gateways():
     result = _chat(org="uitvoering", data_class="bijzonder", task="classificeren")
     assert not any(c["path"].startswith("/federation/v1/chat") for c in result["calls"])
     assert result["response_headers"].get("X-Route-Site") in ("uvo-rc1", "")
+
+
+# --- Jaarmodel --------------------------------------------------------------------------------------------
+
+import datetime as dt
+
+from app import year as year_model
+
+
+def test_year_plain_weekday_without_growth_equals_the_starter_workday():
+    cfg = year_model.load_config()
+    cfg["growth"]["per_month"] = 0.0
+    orgs = ["ministerie", "uitvoering", "provincie", "gemeenten"]
+    plan = year_model.day_plan(dt.date(2027, 2, 9), cfg, orgs)  # dinsdag zonder gebeurtenissen
+    assert plan["day_type"] == "werkdag" and plan["events"] == []
+    assert year_model.overlays_for(plan) == []
+    day = year_model._simulate_day(("basis", "coordinated", plan))
+    werkdag = client.get("/api/simulate", params={"scenario": "werkdag", "mode": "coordinated"}).json()
+    assert day["mean_delay_s"] == werkdag["runs"]["coordinated"]["summary"]["totals"]["mean_delay_s"]
+
+
+def test_year_calendar_and_factors():
+    cfg = year_model.load_config()
+    assert year_model.easter(2027) == dt.date(2027, 3, 28)
+    orgs = ["ministerie", "uitvoering", "provincie", "gemeenten"]
+    assert year_model.day_plan(dt.date(2027, 4, 27), cfg, orgs)["day_type"] == "feestdag"  # koningsdag
+    assert year_model.day_plan(dt.date(2027, 2, 13), cfg, orgs)["day_type"] == "weekend"
+    last = year_model.day_plan(dt.date(2027, 5, 1), cfg, orgs)  # laatste dag aangifte, zaterdag
+    assert "ib-deadline" in last["events"]
+    growth = last["growth"]
+    # zaterdag (0,08) × piek aan het eind (3,0) × groei
+    assert abs(last["factors"]["uitvoering/interactief"] - round(growth * 0.08 * 3.0, 4)) < 1e-3
+    assert last["factors"]["ministerie/interactief"] == round(growth * 0.08, 4)
+
+
+def test_year_assumptions_endpoint_lists_fact_and_assumption():
+    body = client.get("/api/year/assumptions").json()
+    assert body["assumptions"]["year"] == 2027
+    assert all("feit" in p and "aanname" in p for p in body["assumptions"]["peaks"])

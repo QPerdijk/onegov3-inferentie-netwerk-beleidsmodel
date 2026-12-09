@@ -196,8 +196,11 @@ def run(
     mode: str | None = None,
     chunk_s: float = 300.0,
     drain_slots: int = 32,
+    scenario: dict | None = None,
 ) -> SimResult:
-    scenario = scenario_by_id(scenario_id)
+    # Team change (docs/wijzigingen-starter.md): an optional scenario dict, so the year model can run every day
+    # of the year with its own overlays. Without it, behaviour is exactly that of the starter.
+    scenario = scenario or scenario_by_id(scenario_id)
     mode = mode or world.policy.coordination.mode
     rows, windows = apply_overlays(catalog.read_demand(Path(scenario["demand"])), scenario["overlays"])
     arrivals = make_chunks(rows, world, chunk_s)

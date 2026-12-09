@@ -1,0 +1,169 @@
+# Jaarmodel: hoe de vraag naar inferentie over een jaar verloopt. ALLES HIERIN IS EEN AANNAME OF FICTIEF.
+#
+# Werkwijze (zie docs/JAARMODEL.md): elke dag van het jaar is de gewone werkdag uit de starter-repo
+# (data/demand/werkdag.csv), vermenigvuldigd met factoren per organisatie en urgentie. Die factoren komen uit
+# vier bronnen, die met elkaar worden vermenigvuldigd:
+#
+#   1. groei      de vraag naar AI groeit door het jaar heen
+#   2. dagsoort   maandag, vrijdag, weekend, feestdag
+#   3. seizoen    vakanties
+#   4. pieken     wettelijke termijnen, vooral bij de uitvoeringsorganisatie
+#
+# Bij elke piek staat apart:
+#   feit     wat een publiek kalenderfeit is (bijvoorbeeld een wettelijke termijn)
+#   aanname  wat wij verzonnen hebben (de hoogte en duur van de piek); dit is NIET gemeten
+#
+# De uitvoeringsorganisatie is fictief. Haar pieken volgen het patroon van een belastingdienst, omdat de
+# challenge-eigenaren daar het voorbeeld noemen en omdat fiscale data 'bijzonder' is (mag niet weg).
+
+version: "0.1"
+year: 2027
+
+# 1. Groei: vraag per maand hoger dan de maand ervoor, samengesteld. 0.015 = 1,5% per maand, ongeveer 20% per jaar.
+growth:
+  per_month: 0.015
+  aanname: >-
+    Organisaties gebruiken AI steeds vaker. 1,5% per maand is gekozen als voorzichtige groei; er is geen meting.
+    Zet op 0 om alleen het seizoenspatroon te zien.
+
+# 2. Dagsoort: factor per urgentie. De gewone werkdag (dinsdag tot en met donderdag) is 1,0.
+day_types:
+  maandag:
+    interactief: 1.05
+    aanname: Na het weekend iets meer vragen en achterstand.
+  vrijdag:
+    interactief: 0.85
+    aanname: Minder mensen aan het werk (deeltijd, thuiswerken met minder vergaderingen).
+  weekend:
+    interactief: 0.08
+    kritiek: 0.5
+    batch: 0.6
+    aanname: >-
+      Bijna geen kantoorwerk. Kritiek werk (handhaving, storingen) gaat door maar is minder. Batchwerk loopt
+      deels door omdat het gepland wordt.
+  feestdag:
+    interactief: 0.08
+    kritiek: 0.5
+    batch: 0.6
+    aanname: Als een weekenddag.
+
+# Feestdagen die als vrije dag tellen. Pasen wordt uitgerekend. Goede Vrijdag en Bevrijdingsdag zijn niet bij
+# elke organisatie een vrije dag; die tellen hier als gewone werkdag (aanname).
+holidays: [nieuwjaarsdag, tweede-paasdag, koningsdag, hemelvaartsdag, tweede-pinksterdag, eerste-kerstdag, tweede-kerstdag]
+
+# 3. Seizoen: vakanties. Geldt voor alle organisaties.
+seasons:
+  - id: kerst-begin
+    name: Kerstvakantie (begin jaar)
+    from: "01-01"
+    to: "01-03"
+    tiers: {interactief: 0.5}
+    feit: De kerstvakantie loopt door tot begin januari.
+    aanname: De helft van de gewone interactieve vraag.
+  - id: zomer
+    name: Zomervakantie
+    from: "07-17"
+    to: "08-29"
+    tiers: {interactief: 0.7}
+    feit: De schoolzomervakantie verschilt per regio; deze periode is een gemiddelde.
+    aanname: Ongeveer een derde van de medewerkers is weg.
+  - id: kerst-eind
+    name: Kerstvakantie (eind jaar)
+    from: "12-24"
+    to: "12-31"
+    tiers: {interactief: 0.5}
+    feit: Tussen kerst en oud en nieuw werken veel mensen niet.
+    aanname: De helft van de gewone interactieve vraag.
+
+# 4. Pieken per organisatie. 'factor' is constant; 'factor_from' en 'factor_to' lopen lineair op over de periode.
+peaks:
+  - id: ib-opening
+    name: Aangifte inkomstenbelasting, eerste week
+    org: uitvoering
+    from: "03-01"
+    to: "03-07"
+    tiers: {interactief: 2.0, batch: 1.5}
+    feit: De aangifte inkomstenbelasting over het vorige jaar kan vanaf 1 maart.
+    aanname: >-
+      Veel mensen doen meteen aangifte omdat ze geld terugkrijgen. Interactieve vraag (vragen beantwoorden,
+      dossiers samenvatten) verdubbelt; verwerking (batch) anderhalf keer.
+  - id: ib-seizoen
+    name: Aangifte inkomstenbelasting, midden
+    org: uitvoering
+    from: "03-08"
+    to: "04-17"
+    tiers: {interactief: 1.5, batch: 1.5}
+    feit: De aangifteperiode loopt van 1 maart tot 1 mei.
+    aanname: Gedurende de hele periode de helft meer vraag dan normaal.
+  - id: ib-deadline
+    name: Aangifte inkomstenbelasting, laatste twee weken
+    org: uitvoering
+    from: "04-18"
+    to: "05-01"
+    tiers: {interactief: {factor_from: 1.8, factor_to: 3.0}, batch: 1.8}
+    feit: De termijn voor de aangifte loopt tot 1 mei.
+    aanname: Uitstellers; de vraag loopt op tot drie keer normaal op de laatste dag.
+  - id: ib-aanslagen
+    name: Aanslagen inkomstenbelasting opleggen
+    org: uitvoering
+    from: "05-02"
+    to: "06-30"
+    tiers: {batch: 1.4}
+    feit: Wie vóór 1 april aangifte deed, krijgt normaal vóór 1 juli de (voorlopige) aanslag.
+    aanname: Extra batchwerk om aangiftes te controleren en aanslagen voor te bereiden.
+  - id: voorlopige-aanslagen
+    name: Voorlopige aanslagen nieuw jaar
+    org: uitvoering
+    from: "01-04"
+    to: "01-29"
+    tiers: {batch: 1.8, interactief: 1.2}
+    feit: Aan het begin van het jaar worden voorlopige aanslagen en beschikkingen voor het nieuwe jaar verstuurd.
+    aanname: Veel batchwerk, en iets meer vragen van burgers en bedrijven.
+  - id: btw-q4
+    name: Btw-aangifte vierde kwartaal
+    org: uitvoering
+    from: "01-22"
+    to: "01-31"
+    tiers: {interactief: 1.4, batch: 1.3}
+    feit: Btw-aangifte over een kwartaal moet binnen een maand na het kwartaal (vierde kwartaal 2026 uiterlijk 31 januari).
+    aanname: Ondernemers doen het vlak voor de termijn; laatste tien dagen 40% meer vragen.
+  - id: btw-q1
+    name: Btw-aangifte eerste kwartaal
+    org: uitvoering
+    from: "04-21"
+    to: "04-30"
+    tiers: {interactief: 1.4, batch: 1.3}
+    feit: Btw over het eerste kwartaal uiterlijk 30 april, samen met de piek van de inkomstenbelasting.
+    aanname: Als bij het vierde kwartaal.
+  - id: btw-q2
+    name: Btw-aangifte tweede kwartaal
+    org: uitvoering
+    from: "07-22"
+    to: "07-31"
+    tiers: {interactief: 1.4, batch: 1.3}
+    feit: Btw over het tweede kwartaal uiterlijk 31 juli.
+    aanname: Als bij het vierde kwartaal.
+  - id: btw-q3
+    name: Btw-aangifte derde kwartaal
+    org: uitvoering
+    from: "10-22"
+    to: "10-31"
+    tiers: {interactief: 1.4, batch: 1.3}
+    feit: Btw over het derde kwartaal uiterlijk 31 oktober.
+    aanname: Als bij het vierde kwartaal.
+  - id: woz-bezwaar
+    name: Aanslagen gemeentelijke belastingen en WOZ
+    org: gemeenten
+    from: "02-22"
+    to: "04-04"
+    tiers: {interactief: 1.4}
+    feit: Gemeenten versturen eind februari de WOZ-beschikking en de aanslag gemeentelijke belastingen; bezwaar kan zes weken.
+    aanname: Vragen en bezwaren geven zes weken 40% meer interactieve vraag.
+  - id: begroting
+    name: Voorbereiding Prinsjesdag
+    org: ministerie
+    from: "08-23"
+    to: "09-21"
+    tiers: {interactief: 1.2, batch: 1.6}
+    feit: Prinsjesdag is de derde dinsdag van september (21 september 2027); de begroting wordt in de weken ervoor afgerond.
+    aanname: Meer analyse en doorrekeningen (batch) en meer schrijfwerk (interactief).

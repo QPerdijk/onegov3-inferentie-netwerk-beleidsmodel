@@ -249,3 +249,76 @@ export const gatewaysApi = {
     post<FederationState>("/api/gateways/freeze", { variant, org, frozen }),
   chat: (body: ChatBody) => post<ChatResult>("/api/gateways/chat", body),
 };
+
+// --- Jaarmodel (config/jaar.yaml, backend/app/year.py) -----------------------------------------------------
+type FactorSpec = number | { factor_from: number; factor_to: number };
+export type YearEvent = {
+  id: string;
+  name: string;
+  org?: string;
+  from: string;
+  to: string;
+  tiers: Record<string, FactorSpec>;
+  feit: string;
+  aanname: string;
+};
+export type YearAssumptions = {
+  version: string;
+  year: number;
+  growth: { per_month: number; aanname: string };
+  day_types: Record<string, Record<string, number | string>>;
+  holidays: string[];
+  seasons: YearEvent[];
+  peaks: YearEvent[];
+};
+export type YearDay = {
+  date: string;
+  weekday: string;
+  day_type: string;
+  holiday: string | null;
+  events: string[];
+  growth: number;
+  demand_gpu_hours: Record<string, number>;
+  gpu_hours: number;
+  mean_delay_s: number | null;
+  within_norm_share: number | null;
+  migrated_work_share: number;
+  federation_eur: number;
+  external_eur: number;
+  deferred_chunks: number;
+  unfinished_chunks: number;
+  org_tier: Record<string, { gpu_hours: number; mean_delay_s: number | null; within_norm_share: number | null }>;
+  sites: Record<string, { utilisation: number | null; own_users_within_norm_share: number | null }>;
+  net_eur: Record<string, number>;
+};
+export type YearAggregate = {
+  days: number;
+  gpu_hours: number;
+  demand_gpu_hours: Record<string, number>;
+  mean_delay_s: number | null;
+  within_norm_share: number | null;
+  migrated_work_share: number | null;
+  federation_eur: number;
+  external_eur: number;
+  deferred_chunks: number;
+  unfinished_chunks: number;
+  days_with_unfinished: number;
+  net_eur: Record<string, number>;
+  org_tier: Record<string, { gpu_hours: number; mean_delay_s: number | null; within_norm_share: number | null }>;
+};
+export type YearResult = {
+  year: number;
+  variant: string;
+  mode: "naive" | "coordinated";
+  assumptions: YearAssumptions;
+  holidays: Record<string, string>;
+  days: YearDay[];
+  months: (YearAggregate & { month: number; label: string })[];
+  total: YearAggregate;
+};
+
+export const yearApi = {
+  assumptions: () => call<{ assumptions: YearAssumptions; holidays: Record<string, string> }>("/api/year/assumptions"),
+  run: (variant: string, mode: "naive" | "coordinated") =>
+    call<YearResult>(`/api/year?variant=${encodeURIComponent(variant)}&mode=${mode}`),
+};

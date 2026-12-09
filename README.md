@@ -20,13 +20,14 @@ Challenge: [govtechnl/onegov3-inferentie-netwerk](https://github.com/govtechnl/o
 | `gateways/` | LiteLLM-configuraties per organisatie (uit de starter-repo) |
 | `docs/challenge/` | Ongewijzigde kopie van de challenge-repo |
 
-De interface heeft zes pagina's:
+De interface heeft zeven pagina's:
 
 - **Netwerk:** de organisaties en locaties, met capaciteit, modellen, tarieven en wie wat mag.
 - **Routeer:** dien een aanvraag in, stel de bezetting in, en zie waar de aanvraag heen gaat en waarom, stap voor stap, met alle kandidaten.
 - **Gateways:** vier echte HTTP-gateways, één per organisatie. Stuur een aanvraag als applicatie en zie de berichtenstroom: status opvragen, doorsturen naar een partner, en een partner die zelf weigert. Met een demo in zes stappen, een demo-klok en een knop om de gepubliceerde status te bevriezen.
 - **Scenario:** speel een dag af, en vergelijk naïeve met gecoördineerde routing.
 - **Verrekening:** wie leverde wat aan wie, netto posities en geldstromen.
+- **Jaar:** een heel jaar (2027), met groei, weekenden, vakanties en pieken rond wettelijke termijnen, zoals de aangifte inkomstenbelasting en de btw per kwartaal. De aannames staan in `config/jaar.yaml`, de uitleg in [docs/JAARMODEL.md](docs/JAARMODEL.md).
 - **Regels:** het actieve beleid en de varianten.
 
 Rechtsboven kies je een beleidsvariant. Die geldt dan voor alle pagina's.

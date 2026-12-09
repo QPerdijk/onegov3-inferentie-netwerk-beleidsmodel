@@ -40,7 +40,7 @@ Er is geen database en geen cloud. Alles draait lokaal met één commando (`scri
 
 | Onderdeel | Herkomst |
 |---|---|
-| Rekenmotor: router, simulator, verrekening, markt, mock-gateways (`engine/`) | Basisrepo, ongewijzigd behalve bestandspaden en twee reparaties in de gateways, zie [wijzigingen-starter.md](wijzigingen-starter.md) |
+| Rekenmotor: router, simulator, verrekening, markt, mock-gateways (`engine/`) | Basisrepo, ongewijzigd behalve bestandspaden, twee reparaties in de gateways en een optioneel argument in de simulator voor het jaarmodel, zie [wijzigingen-starter.md](wijzigingen-starter.md) |
 | Fictieve data en scenario's (`data/`), LiteLLM-configs (`gateways/`) | Basisrepo, ongewijzigd |
 | API om de motor heen (`backend/`) | Eigen werk |
 | Interface met zes pagina's (`frontend/`) | Eigen werk |

@@ -31,10 +31,18 @@ De rekenmotor in `engine/` is overgenomen uit de starter-repo (`docs/challenge/t
 
 **Resultaat.** De uitvoeringsorganisatie zit op 80% met alleen nachtwerk. Een kritieke analyse van de provincie wordt daar nu geplaatst binnen de norm van 5 seconden.
 
+## 3. De simulator kan een scenario als gegeven krijgen (voor het jaarmodel)
+
+**Wat er ontbrak.** `run()` in `engine/inferentienet/simulate.py` kon alleen scenario's uit `data/scenarios.yaml` draaien, op id. Het jaarmodel ([JAARMODEL.md](JAARMODEL.md)) draait elke dag van het jaar met eigen factoren.
+
+**Wat we veranderden.** `run()` heeft een extra, optioneel argument `scenario`: een scenario in hetzelfde formaat als in `scenarios.yaml`. Zonder dat argument zoekt de functie het scenario op zoals de starter dat doet.
+
+**Resultaat.** Zonder het argument rekent de simulator precies als de starter: alle bestaande tests slagen, en een gewone dinsdag in het jaarmodel zonder groei en zonder gebeurtenissen geeft exact de uitkomst van het scenario `werkdag` (test in `backend/tests/test_api.py`).
+
 ## Wat bewust hetzelfde bleef
 
 - **Achterwaarts compatibel.** Een getal bij `/admin/load` betekent net als vroeger: belasting met de hoogste prioriteit. Een status zonder `load_by_tier`, van een gateway die nog niet is bijgewerkt, wordt gelezen zoals de starter dat deed. Zo kan een federatie leden stap voor stap bijwerken.
-- **Router, simulator, verrekening en markt** zijn niet veranderd.
+- **Router, verrekening en markt** zijn niet veranderd. De simulator kreeg alleen het optionele argument uit punt 3; de rekenregels zijn gelijk.
 - **De zes demostappen op de pagina Gateways** geven precies dezelfde uitkomsten als met de originele code. Dat hebben we gecontroleerd door ze naast elkaar te draaien.
 
 ## Tests
