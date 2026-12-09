@@ -1,0 +1,94 @@
+# Overheid Inferentie Netwerk: teamprototype OneGov #3
+
+Een prototype van een gedeeld inferentienetwerk voor de overheid. Een ministerie, een uitvoeringsorganisatie, een provincie en gemeenten delen AI-rekenkracht. Elke aanvraag gaat via expliciete, uitlegbare regels naar vrije capaciteit en een passend model, zonder dat gevoelige data de eigen organisatie verlaat.
+
+> **Alles in deze repository is gesimuleerd.** De organisaties, locaties, GPU's, tarieven en vraag zijn fictief. Er is geen koppeling met echte organisaties en er draait geen echt taalmodel. Routing, prioriteit en verrekening zijn regels in `data/` en `config/`, geen beslissingen van een AI.
+
+Waarom we zo begonnen zijn en welke principes we volgen: [docs/STARTPUNT.md](docs/STARTPUNT.md).
+
+Challenge: [govtechnl/onegov3-inferentie-netwerk](https://github.com/govtechnl/onegov3-inferentie-netwerk) (naslagkopie in `docs/challenge/`).
+
+## Wat zit erin
+
+| Map | Wat |
+|---|---|
+| `engine/` | De rekenmotor: router, dagsimulator, verrekening, marktmechanisme en mock-gateways (overgenomen uit de starter-repo) |
+| `data/` | Het netwerk (`network.yaml`), de regels (`policy.yaml`), scenario's en de vraag per kwartier |
+| `config/variants/` | Beleidsvarianten: kleine wijzigingen op de regels om keuzes te vergelijken |
+| `backend/` | FastAPI: een API om de motor heen |
+| `frontend/` | De interface (React, Vite, TypeScript) |
+| `gateways/` | LiteLLM-configuraties per organisatie (uit de starter-repo) |
+| `docs/challenge/` | Ongewijzigde kopie van de challenge-repo |
+
+De interface heeft zes pagina's:
+
+- **Netwerk:** de organisaties en locaties, met capaciteit, modellen, tarieven en wie wat mag.
+- **Routeer:** dien een aanvraag in, stel de bezetting in, en zie waar de aanvraag heen gaat en waarom, stap voor stap, met alle kandidaten.
+- **Gateways:** vier echte HTTP-gateways, één per organisatie. Stuur een aanvraag als applicatie en zie de berichtenstroom: status opvragen, doorsturen naar een partner, en een partner die zelf weigert. Met een demo in zes stappen, een demo-klok en een knop om de gepubliceerde status te bevriezen.
+- **Scenario:** speel een dag af, en vergelijk naïeve met gecoördineerde routing.
+- **Verrekening:** wie leverde wat aan wie, netto posities en geldstromen.
+- **Regels:** het actieve beleid en de varianten.
+
+Rechtsboven kies je een beleidsvariant. Die geldt dan voor alle pagina's.
+
+## Installeren
+
+Nodig: Python 3.10 of nieuwer en Node.js 20 of nieuwer.
+
+```bash
+cd backend
+python3 -m venv .venv
+.venv/bin/pip install -r requirements.txt     # installeert ook engine/
+cd ../frontend
+npm install
+```
+
+## Starten
+
+```bash
+scripts/dev.sh
+```
+
+Open daarna http://localhost:5173. De API draait op http://localhost:8000 (documentatie op `/docs`).
+
+Je kunt de twee ook apart starten:
+
+```bash
+cd backend && .venv/bin/uvicorn app.main:app --reload --port 8000
+cd frontend && npm run dev
+```
+
+## Testen
+
+```bash
+cd backend && .venv/bin/pytest          # API en varianten
+cd engine && ../backend/.venv/bin/pytest # rekenmotor (regels, simulator, markt, mock-gateways)
+```
+
+## Keuzes modelleren
+
+1. **Een variant maken.** Kopieer een bestand in `config/variants/`, geef het een nieuwe `id` en pas waarden aan. Klik daarna in de interface op ↻ naast de variantkeuze. Het format staat in `config/variants/README.md`.
+2. **De basisregels aanpassen.** Bewerk `data/policy.yaml` of `data/network.yaml`. Na een wijziging in het netwerk of het beleid moet je de vraagdata opnieuw genereren:
+   ```bash
+   cd engine
+   ../backend/.venv/bin/python -m inferentienet.demand
+   ../backend/.venv/bin/python -m inferentienet.litellm_config
+   ```
+3. **Nieuwe logica.** De routeringsregels staan in `engine/inferentienet/router.py`, de verrekening in `settlement.py` en het marktmechanisme in `market.py`. Nieuwe API-endpoints komen in `backend/app/main.py`, nieuwe pagina's in `frontend/src/pages/`.
+
+Houd je aan de challenge-regels:
+
+- Beslissingen zijn regels, nooit een taalmodel.
+- Label wat gesimuleerd is.
+- Geen echte data of credentials in de repo.
+
+## Nog te doen voor de inzending
+
+- [ ] Aanpak en keuzes beschrijven (aanpak A/B, coördinatie, verrekening)
+- [ ] Juridisch en bestuurlijk voertuig, en een governance-schets
+- [ ] Repository openbaar maken
+- [ ] Pitchdeck (max. 10 slides) en inzending op Alkemio vóór do 10 december 14:00
+
+## Licentie
+
+Code onder Apache-2.0 (`LICENSE`), data, regels en documentatie onder CC BY 4.0 (`LICENSE-DATA`). Gebaseerd op de OneGov #3 starter-repo, zie `NOTICE`.

@@ -1,0 +1,11 @@
+id: sterke-bescherming
+name: Sterke bescherming ontvanger
+description: >-
+  Een partner neemt pas werk aan tot 70% bezetting (in plaats van 85%) en een taak verhuist pas bij minstens
+  60 seconden winst. Beschermt de eigen gebruikers van de ontvanger, ten koste van de vrager.
+policy:
+  coordination:
+    min_gain:
+      seconds: 60
+    receiving_protection:
+      max_utilisation: 0.70

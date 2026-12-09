@@ -1,0 +1,50 @@
+# Wijzigingen aan de starter-code
+
+De rekenmotor in `engine/` is overgenomen uit de starter-repo (`docs/challenge/tooling`, die we ongewijzigd laten als naslag). De challenge vraagt om bij elke wijziging te zeggen wat we veranderden en waarom. Dat staat hieronder.
+
+## 1. De solidariteitsreserve raakte in de gateways nooit op
+
+**Regel uit `policy.yaml`.** Voor `kritiek` werk stelt elke locatie 10% van haar capaciteit beschikbaar aan andere leden, ook als ze druk is (`receiving_reserve_share: 0.10`).
+
+**Wat er misging.** De gateway hield niet bij hoeveel kritiek werk van anderen er al lag. Daardoor telde voor elk nieuw verzoek "0 van de reserve gebruikt".
+
+**Hoe we het zagen.** We zetten de uitvoeringsorganisatie op 95% en stuurden 3.000 kritieke verzoeken van de provincie. Ze werden alle 3.000 geaccepteerd, en de bezetting liep op tot 295%. De reserve was 1.350 referentie-GPU-seconden; er werd 27.000 geaccepteerd. De dagsimulator deed het wel goed, dus simulatie en gateways gaven ander gedrag.
+
+**Wat we veranderden** (`engine/inferentienet/gateway.py`, klasse `SiteState`).
+- De gateway houdt per tier bij hoeveel werk er ligt, en welk deel daarvan van andere leden komt.
+- De ontvanger rekent de reserve daarmee uit, net als de simulator.
+
+**Resultaat.** Na 150 verzoeken (1.350 s) weigert de ontvanger met HTTP 429. Zodra het werk verwerkt is, komt de reserve weer vrij.
+
+## 2. Prioriteit ging verloren tussen gateways
+
+**Regel uit `policy.yaml`.** Werk met een hogere prioriteit gaat voor: `kritiek` vóór `interactief` vóór `batch`.
+
+**Wat er misging.**
+- De gateway publiceerde alleen de totale bezetting (`/federation/v1/status`). Een partner telde die als werk van de hoogste prioriteit. Een kritiek verzoek "zag" daardoor een volle wachtrij, ook als daar alleen nachtwerk stond.
+- De eigen wachtrij van een gateway kende ook geen volgorde: alles werd als één stapel verwerkt.
+
+**Wat we veranderden.**
+- De status bevat nu ook `load_by_tier` en `external_by_tier`. De ontvangende gateway zet die om naar prioriteiten (`_snapshot_from_status`).
+- De wachtrij van een locatie wordt in tier-volgorde verwerkt: eerst `kritiek`, dan `interactief`, dan `batch`.
+- `/admin/load` accepteert naast een getal (`{"uvo-rc1": 0.95}`) ook een verdeling per tier (`{"uvo-rc1": {"batch": 0.8}}`). Dit geldt ook voor de API van het team (`POST /api/gateways/load`).
+
+**Resultaat.** De uitvoeringsorganisatie zit op 80% met alleen nachtwerk. Een kritieke analyse van de provincie wordt daar nu geplaatst binnen de norm van 5 seconden.
+
+## Wat bewust hetzelfde bleef
+
+- **Achterwaarts compatibel.** Een getal bij `/admin/load` betekent net als vroeger: belasting met de hoogste prioriteit. Een status zonder `load_by_tier`, van een gateway die nog niet is bijgewerkt, wordt gelezen zoals de starter dat deed. Zo kan een federatie leden stap voor stap bijwerken.
+- **Router, simulator, verrekening en markt** zijn niet veranderd.
+- **De zes demostappen op de pagina Gateways** geven precies dezelfde uitkomsten als met de originele code. Dat hebben we gecontroleerd door ze naast elkaar te draaien.
+
+## Tests
+
+- `engine/tests/test_gateway_tiers.py`: 8 nieuwe tests. Die faalden op de originele code en slagen nu.
+- Alle bestaande tests slagen: 56 in `engine/` en 15 in `backend/`.
+
+## Nog niet aangepakt
+
+Uit dezelfde controle van de starter:
+- **Batchwerk verhuist, ook als de eigen GPU's vrij zijn.** De router vergelijkt het tarief van de eigen locatie met dat van een partner, maar eigen capaciteit is al betaald. Dit is ook een beleidskeuze.
+- **Eén haperende partner vertraagt elk verzoek met tot 3 seconden.** De gateway vraagt vóór elke beslissing de status van alle partners op, één voor één.
+- **De gateways verrekenen niets.** Verrekening zit alleen in de simulator, en het werk wordt berekend op een aangenomen aantal output-tokens.

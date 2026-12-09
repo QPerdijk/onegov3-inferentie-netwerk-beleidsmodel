@@ -1,0 +1,8 @@
+id: naief
+name: Zonder coördinatie
+description: >-
+  Iedere gateway kiest zelf de snelste plek. Geen minimale winst, geen bescherming van de ontvanger en geen
+  wisseltol. Laat zien wat er misgaat zonder federatiebroker (FAIR-Compute).
+policy:
+  coordination:
+    mode: naive
