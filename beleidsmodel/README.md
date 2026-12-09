@@ -31,7 +31,7 @@ python3 -m venv .venv
 
 | | In het model |
 |---|---|
-| **X** externe factoren | Vraagfactor, piek bij de uitvoeringsorganisatie, uitval ministerie, extra GPU's, extra modellen. In EMA: `vraagfactor` 0,8-1,4, `piek_uitvoering` 1,0-2,0 (S2 en S4 laten zien dat daarboven geen beleid de normen haalt), `uitval_dagen` 0-4 |
+| **X** externe factoren | Vraagfactor, piek bij de uitvoeringsorganisatie, uitval ministerie, extra GPU's, extra modellen. In EMA: `vraagfactor` 0,8-1,4, `piek_uitvoering` 1,0-2,0 (daarboven haalt geen beleid de normen, zie S3 en figuur 13), `uitval_dagen` 0-4 |
 | **L** hefbomen | **Headroom** (0/10/20/30%), **batchvenster** (aan/uit), **groottebeleid** (geen / klein eerst / klein eerst + kleine batch direct) |
 | **R** relaties | De regels van de picker in `InferentieNetwerk.step()` |
 | **M** metrics | Zie onder |
@@ -83,9 +83,29 @@ dan de spec). Tarieven zijn demo-aannames uit de CSV.
 |---|---|
 | S0 nulmeting | Gewone vraag |
 | S1 uitval ministerie | Ministerie zonder capaciteit: di-do (week) of de hele tweede week (maand) |
-| S2 druk | Alle vraag x2 |
-| S3 aangifte | Chat uitvoeringsorganisatie x1,5 op werkdagen 08-20 (haalbare aangifteperiode) |
-| S4 aangifte extreem | Chat uitvoeringsorganisatie x2,5: bewust onhaalbaar; figuur 9 laat zien hoeveel GPU's er dan bij moeten |
+| S2 aangifte | Chat uitvoeringsorganisatie x1,5 op werkdagen 08-20 (aangifteperiode) |
+| S3 druk | Alle vraag x2 |
+
+Capaciteitsvraag (geen scenario): hoeveel extra GPU's zijn nodig bij x2,5 zoveel aanvragen? Zie
+`week_13_capaciteit_vraag_x2,5.png` en `resultaten/capaciteit_vraag_x2.5.csv`.
+
+## Figuren (`figuren/`, voor week en maand)
+
+| Nr | Figuur | Vraag die hij beantwoordt |
+|---|---|---|
+| 01 | Tijdreeks nulmeting vs beste | Hoe verschuift het werk over de dag? |
+| 02 | Bezetting per organisatie | Hoe vol zitten de eigen GPU's van elke organisatie? |
+| 03 | Belasting per organisatie per scenario | Gemiddelde, P95, piek en kwartieren >90% per organisatie |
+| 04 | Ranglijst hefbomen | Welke combinatie presteert het best in welk scenario? |
+| 05 | Metrics per organisatie | Elke metric, één lijn per organisatie, over alle 24 combinaties |
+| 06 | Scorekaart | Alle netwerkmetrics t.o.v. de nulmeting |
+| 07-11 | Duurkromme, afweging, wachttijd, kalender, per dag | Piek, trade-offs, verdelingen |
+| 12 | Kosten per organisatie | Wie betaalt wat, bij wie |
+| 13 | Capaciteit bij vraag x2,5 (alleen week) | Hoeveel GPU's erbij, en bij wie? |
+
+**Beste combinatie** = hoogste totaalscore: gemiddelde geschaalde verbetering t.o.v. de nulmeting over
+P95-belasting, kwartieren >90%, chat, chat gemeenten, kritiek, deadlines, extern en kosten (gelijk gewicht,
+aanname), onder de voorwaarde dat chat, deadlines en extern niet slechter worden dan de nulmeting.
 
 ## Data (`data/vraag.csv.gz`)
 

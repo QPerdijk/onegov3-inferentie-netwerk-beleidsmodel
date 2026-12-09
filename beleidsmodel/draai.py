@@ -1,7 +1,7 @@
 """De knoppen: draai één scenario met je eigen hefboomwaarden en vergelijk met de nulmeting (GESIMULEERD).
 
     python draai.py --scenario S2 --headroom 0.2 --batchvenster aan --grootte 2 --horizon week
-    python draai.py --scenario S4 --extra-gpus-uitvoering 12 --horizon week
+    python draai.py --scenario S2 --extra-gpus-uitvoering 4 --horizon week
     python draai.py --scenario S0 --gemeenten-middel --headroom 0.1
 
 Schrijft figuren/eigen_run.png en print alle metrics naast elkaar.
@@ -26,7 +26,7 @@ HERE = Path(__file__).resolve().parent
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("--scenario", default="S0", choices=["S0", "S1", "S2", "S3", "S4"])
+    ap.add_argument("--scenario", default="S0", choices=["S0", "S1", "S2", "S3"])
     ap.add_argument("--headroom", type=float, default=0.0, help="vrij te houden deel, 0-0.3 (nulmeting 0)")
     ap.add_argument("--grootte", type=int, default=0, choices=[0, 1, 2],
                     help="groottebeleid: 0 geen, 1 klein eerst, 2 klein eerst + kleine batch direct")

@@ -135,11 +135,9 @@ def scenarios(horizon_dagen: int) -> dict[str, Scenario]:
     return {
         "S0 nulmeting": Scenario("S0 nulmeting"),
         "S1 uitval ministerie": Scenario("S1 uitval ministerie", uitval=("ministerie", *uitval)),
-        "S2 druk (vraag x2)": Scenario("S2 druk (vraag x2)", vraagfactor=2.0),
-        "S3 aangifte (chat uitv. x1,5)": Scenario("S3 aangifte (chat uitv. x1,5)",
+        "S2 aangifte (chat uitv. x1,5)": Scenario("S2 aangifte (chat uitv. x1,5)",
                                                   piek=("uitvoering", "interactief", 1.5)),
-        "S4 aangifte extreem (x2,5)": Scenario("S4 aangifte extreem (x2,5)",
-                                               piek=("uitvoering", "interactief", 2.5)),
+        "S3 druk (vraag x2)": Scenario("S3 druk (vraag x2)", vraagfactor=2.0),
     }
 
 
@@ -301,6 +299,9 @@ class InferentieNetwerk(mesa.Model):
         self.gpu_uur = defaultdict(float)     # (vrager, uitvoerder) -> echte GPU-uren
         self.wacht = {"kritiek": [], "interactief": []}   # (wachttijd s, tokens, dag, org) per bediend stuk
         self.zonder_headroom = 0          # aantal organisatie-kwartieren boven 90% bezetting
+        self.vol_per_org = defaultdict(int)   # idem, per organisatie
+        self.kwartieren_per_org = defaultdict(int)
+        self.tokens_paar = defaultdict(float)  # (vrager, uitvoerder) -> tokens
         self.org_kwartieren = 0
         self.max_achterstand = 0.0        # grootste onverwerkte chat+kritiek na een kwartier (ref-GPU-s)
 
@@ -423,6 +424,7 @@ class InferentieNetwerk(mesa.Model):
                 a = self.aanbieders[org]
                 tok = it.tokens * piece / it.work
                 self.tokens_bij[org] += tok
+                self.tokens_paar[(it.org, org)] += tok
                 self.gpu_uur[(it.org, org)] += piece / a.snelheid / 3600
                 if a.overheid:
                     tier_used[it.tier] += piece
@@ -461,6 +463,8 @@ class InferentieNetwerk(mesa.Model):
             if o.cap > 0:
                 self.org_kwartieren += 1
                 self.zonder_headroom += o.used > 0.9 * o.cap
+                self.kwartieren_per_org[o.naam] += 1
+                self.vol_per_org[o.naam] += o.used > 0.9 * o.cap
         self.ts["tijd"].append(self.start + dt.timedelta(seconds=now))
         self.ts["gpu_gebruik_pct"].append(100 * used / cap if cap else 0.0)
         self.ts["gpu_gebruik_t.o.v._nominaal_pct"].append(100 * used / (self.nominaal * SLOT_S))
@@ -511,6 +515,37 @@ class InferentieNetwerk(mesa.Model):
             soort = "eigen" if vrager == doener else ("andere overheid" if doener in self.orgs else doener)
             uit[vrager][soort] += eur
         return uit
+
+    def metrics_per_org(self) -> dict:
+        """Dezelfde metrics per organisatie: {metric: {organisatie: waarde}}.
+
+        Bezetting = gebruik van de eigen GPU's (ook door werk van anderen) t.o.v. de eigen capaciteit.
+        Dienstverlening (chat, kritiek, deadlines, extern, kosten) = voor het werk dat de organisatie vraagt.
+        """
+        uit = defaultdict(dict)
+        kosten = self.kosten()
+        end_s = self.n_slots * SLOT_S
+        gemist = self.gemiste_opdrachten()
+        for o in self.orgs:
+            g = sorted(self.ts[f"gebruik_{o}_pct"])
+            uit["bezetting_gem_pct"][o] = sum(g) / len(g)
+            uit["bezetting_p95_pct"][o] = g[int(0.95 * (len(g) - 1))]
+            uit["bezetting_piek_pct"][o] = g[-1]
+            uit["kwartieren_vol_pct"][o] = 100 * self.vol_per_org[o] / max(1, self.kwartieren_per_org[o])
+            uit["chat_binnen_10s_pct"][o] = self.wachttijd_stats("interactief", o)[2]
+            uit["chat_p95_s"][o] = self.wachttijd_stats("interactief", o)[1]
+            uit["kritiek_binnen_5s_pct"][o] = self.wachttijd_stats("kritiek", o)[2]
+            uit["gemiste_deadlines"][o] = sum(1 for j in gemist if j.org == o)
+            gevraagd = sum(v for (a, _), v in self.tokens_paar.items() if a == o)
+            elders = sum(v for (a, b), v in self.tokens_paar.items() if a == o and b != o and b in self.orgs)
+            extern = sum(v for (a, b), v in self.tokens_paar.items() if a == o and b in EXTERN)
+            uit["tokens_bij_andere_overheid_pct"][o] = 100 * elders / gevraagd if gevraagd else 0.0
+            uit["tokens_extern_pct"][o] = 100 * extern / gevraagd if gevraagd else 0.0
+            voor_anderen = sum(u for (a, b), u in self.gpu_uur.items() if b == o and a != o)
+            door_anderen = sum(u for (a, b), u in self.gpu_uur.items() if a == o and b != o and b in self.orgs)
+            uit["netto_uitgeleend_gpu_uur"][o] = voor_anderen - door_anderen
+            uit["kosten_eur"][o] = sum(kosten[o].values())
+        return dict(uit)
 
     def metrics(self) -> dict:
         g = self.ts["gpu_gebruik_t.o.v._nominaal_pct"]

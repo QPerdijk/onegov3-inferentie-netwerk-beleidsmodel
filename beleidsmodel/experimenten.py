@@ -21,7 +21,7 @@ import numpy as np  # noqa: E402
 
 import dataclasses  # noqa: E402
 
-from model import GROOTTEBELEID, NORM_S, ORGANISATIES, Beleid, InferentieNetwerk, scenarios  # noqa: E402
+from model import GROOTTEBELEID, NORM_S, ORGANISATIES, Beleid, InferentieNetwerk, Scenario, scenarios  # noqa: E402
 
 HERE = Path(__file__).resolve().parent
 FIG = HERE / "figuren"
@@ -50,6 +50,27 @@ METRICS = [
 ]
 
 
+# Totaalscore voor de ranglijst: gelijk gewicht per metric (aanname). Per scenario geschaald op het
+# bereik tussen de 24 combinaties: +1 = beste waarde, 0 = gelijk aan de nulmeting.
+SCORE = [("p95_belasting_pct", -1), ("kwartieren_zonder_headroom_pct", -1), ("interactief_binnen_10s_pct", +1),
+         ("chat_gemeenten_binnen_10s_pct", +1), ("kritiek_binnen_5s_pct", +1), ("gemiste_batch_deadlines", -1),
+         ("aandeel_extern_tokens_pct", -1), ("kosten_per_mld_tokens_eur", -1)]
+# Per organisatie: (sleutel, titel, richting)
+ORG_METRICS = [
+    ("bezetting_gem_pct", "Bezetting gemiddeld [% eigen GPU]", 0),
+    ("bezetting_p95_pct", "Bezetting P95 [% eigen GPU]", -1),
+    ("kwartieren_vol_pct", "Kwartieren >90% vol [%]", -1),
+    ("chat_binnen_10s_pct", "Chat binnen 10 s [% tokens]", +1),
+    ("kritiek_binnen_5s_pct", "Kritiek binnen 5 s [% tokens]", +1),
+    ("gemiste_deadlines", "Gemiste batch-deadlines [aantal]", -1),
+    ("tokens_bij_andere_overheid_pct", "Eigen tokens bij andere overheid [%]", 0),
+    ("tokens_extern_pct", "Eigen tokens extern [%]", -1),
+    ("netto_uitgeleend_gpu_uur", "Netto uitgeleend [GPU-uur]  (+ = helpt anderen)", 0),
+    ("kosten_eur", "Kosten [EUR]", -1),
+]
+ORG_KLEUR = {"ministerie": "#1b9e77", "uitvoering": "#d95f02", "provincie": "#7570b3", "gemeenten": "#e7298a"}
+
+
 def beleiden():
     return [Beleid(headroom=h, batchvenster=v, grootte=g)
             for v, g, h in itertools.product([False, True], range(3), HEADROOMS)]
@@ -60,12 +81,21 @@ def label(b: Beleid) -> str:
 
 
 def draai_alles(horizon: int):
-    runs, metr = {}, {}
+    runs, metr, org = {}, {}, {}
     for sn, sc in scenarios(horizon).items():
         for b in beleiden():
             m = InferentieNetwerk(b, sc, horizon).run()
-            runs[(sn, b)], metr[(sn, b)] = m, m.metrics()
-    with (RES / f"metrics_{'week' if horizon == 7 else 'maand'}.csv").open("w", newline="") as fh:
+            runs[(sn, b)], metr[(sn, b)], org[(sn, b)] = m, m.metrics(), m.metrics_per_org()
+    tag = "week" if horizon == 7 else "maand"
+    with (RES / f"metrics_per_organisatie_{tag}.csv").open("w", newline="") as fh:
+        w = csv.writer(fh)
+        w.writerow(["scenario", "headroom", "batchvenster", "groottebeleid", "organisatie",
+                    *[k for k, *_ in ORG_METRICS]])
+        for (sn, b), om in org.items():
+            for o in ORGANISATIES:
+                w.writerow([sn, b.headroom, b.batchvenster, GROOTTEBELEID[b.grootte], o,
+                            *[round(om[k][o], 3) for k, *_ in ORG_METRICS]])
+    with (RES / f"metrics_{tag}.csv").open("w", newline="") as fh:
         w = None
         for (sn, b), mt in metr.items():
             row = {"scenario": sn, "headroom": b.headroom, "batchvenster": b.batchvenster,
@@ -74,19 +104,37 @@ def draai_alles(horizon: int):
                 w = csv.DictWriter(fh, fieldnames=list(row))
                 w.writeheader()
             w.writerow(row)
-    return runs, metr
+    return runs, metr, org
+
+
+def toelaatbaar(metr, sn, b) -> bool:
+    """Geen verslechtering t.o.v. de nulmeting op chat, deadlines en extern (harde voorwaarden)."""
+    n, m = metr[(sn, NUL)], metr[(sn, b)]
+    return (m["interactief_binnen_10s_pct"] >= n["interactief_binnen_10s_pct"] - 0.5
+            and m["gemiste_batch_deadlines"] <= n["gemiste_batch_deadlines"]
+            and m["aandeel_extern_tokens_pct"] <= n["aandeel_extern_tokens_pct"] + 1.0)
+
+
+def totaalscore(metr, sn) -> dict:
+    """Gemiddelde geschaalde verbetering t.o.v. de nulmeting over de SCORE-metrics (-1..+1)."""
+    bel = beleiden()
+    score = {b: 0.0 for b in bel}
+    for k, r in SCORE:
+        v = {b: r * metr[(sn, b)][k] for b in bel}
+        n, hi, lo = v[NUL], max(v.values()), min(v.values())
+        for b in bel:
+            if v[b] >= n:
+                score[b] += (v[b] - n) / (hi - n) if hi - n > 1e-9 else 0.0
+            else:
+                score[b] -= (n - v[b]) / (n - lo) if n - lo > 1e-9 else 0.0
+    return {b: sc / len(SCORE) for b, sc in score.items()}
 
 
 def beste(metr, sn):
-    """Laagste P95-belasting zonder dat chat, deadlines of extern slechter worden dan de nulmeting."""
-    n = metr[(sn, NUL)]
-    ok = [b for b in beleiden() if metr[(sn, b)]["interactief_binnen_10s_pct"] >= n["interactief_binnen_10s_pct"] - 0.5
-          and metr[(sn, b)]["gemiste_batch_deadlines"] <= n["gemiste_batch_deadlines"]
-          and metr[(sn, b)]["aandeel_extern_tokens_pct"] <= n["aandeel_extern_tokens_pct"] + 1.0]
-    # Bij overbelasting is P95 overal 100%: dan beslist het aandeel kwartieren zonder headroom.
-    return min(ok, key=lambda b: (round(metr[(sn, b)]["p95_belasting_pct"], 1),
-                                  metr[(sn, b)]["kwartieren_zonder_headroom_pct"],
-                                  -metr[(sn, b)]["interactief_binnen_10s_pct"]))
+    """Hoogste totaalscore onder de toelaatbare combinaties (zie toelaatbaar en totaalscore)."""
+    sc = totaalscore(metr, sn)
+    ok = [b for b in beleiden() if toelaatbaar(metr, sn, b)]
+    return max(ok, key=lambda b: (sc[b], -metr[(sn, b)]["p95_belasting_pct"]))
 
 
 def uur(ts, key):
@@ -169,8 +217,7 @@ def fig_scorekaart(metr, horizon, naam):
     """Waarde per metric (getal) en verbetering t.o.v. de nulmeting (kleur: groen beter, rood slechter)."""
     scen = list(scenarios(horizon))
     bel = beleiden()
-    fig, axes = plt.subplots(3, 2, figsize=(26, 31))
-    axes.flat[-1].axis("off")
+    fig, axes = plt.subplots(2, 2, figsize=(26, 21))
     for ax, sn in zip(axes.flat, scen):
         n = metr[(sn, NUL)]
         best = beste(metr, sn)
@@ -354,42 +401,231 @@ def fig_kosten(runs, metr, horizon, naam):
     save(fig, naam)
 
 
-def fig_capaciteit(naam):
-    """Twee capaciteitsvragen (week): hoeveel extra GPU's heeft de uitvoeringsorganisatie nodig in de extreme
-    aangifteperiode, en helpt een eigen middel-model de gemeenten?"""
-    sc4 = scenarios(7)["S4 aangifte extreem (x2,5)"]
-    s0 = scenarios(7)["S0 nulmeting"]
-    extra = [0, 2, 4, 6, 8, 10, 12, 14, 16]
-    varianten = [(NUL, "nulmeting"), (Beleid(headroom=0.2, batchvenster=True, grootte=2), "H20 | venster | klein1e+batch")]
-    fig, axes = plt.subplots(1, 3, figsize=(20, 5.5))
-    for (b, lab), c in zip(varianten, ["#444444", "#d95f02"]):
-        res = [InferentieNetwerk(b, dataclasses.replace(sc4, extra_gpus=(("uitvoering", n),)), 7).run().metrics()
-               for n in extra]
-        axes[0].plot(extra, [r["chat_uitvoering_binnen_10s_pct"] for r in res], "o-", color=c, label=lab)
-        axes[1].plot(extra, [r["max_achterstand_chat_kritiek_gpu_uur"] for r in res], "o-", color=c, label=lab)
-    axes[0].axhline(95, color="red", ls="--", lw=0.8, label="doel 95%")
-    axes[0].set_ylabel("chat uitvoering binnen 10 s [% tokens]")
-    axes[1].set_ylabel("grootste achterstand chat + kritiek [ref-GPU-uur]")
-    for ax in axes[:2]:
-        ax.set_xlabel("extra GPU's bij de uitvoeringsorganisatie (nu 12, snelheid 1,25)")
-        ax.grid(alpha=0.3)
-        ax.legend(fontsize=8)
-    axes[0].set_title("S4 aangifte extreem: wanneer is de piek haalbaar?", fontsize=10)
-    axes[1].set_title("S4: onverwerkte chat/kritiek op het slechtste moment", fontsize=10)
-    ax = axes[2]
-    hs = HEADROOMS
-    for mod, lab, c in [((), "gemeenten zonder middel (spec)", "#1f77b4"),
-                        ((("gemeenten", "middel"),), "gemeenten met eigen middel-model", "#2ca02c")]:
-        res = [InferentieNetwerk(Beleid(headroom=h), dataclasses.replace(s0, extra_modellen=mod), 7).run().metrics()
-               for h in hs]
-        ax.plot([h * 100 for h in hs], [r["chat_gemeenten_binnen_10s_pct"] for r in res], "o-", color=c, label=lab)
-    ax.set_xlabel("headroom [%]")
-    ax.set_ylabel("chat gemeenten binnen 10 s [% tokens]")
-    ax.set_title("S0: chat van gemeenten (2 GPU's) - afhankelijk van anderen of eigen model?", fontsize=10)
-    ax.grid(alpha=0.3)
-    ax.legend(fontsize=8)
-    fig.suptitle(f"Capaciteitsvragen (week) - {SIM}", fontsize=11)
+def fig_bezetting_org(runs, metr, horizon, naam):
+    """Bezetting van de eigen GPU's per organisatie (uurgemiddelde): nulmeting tegenover beste combinatie."""
+    scen = list(scenarios(horizon))
+    orgs = list(ORGANISATIES)
+    fig, axes = plt.subplots(len(scen), len(orgs), figsize=(24, 3 * len(scen)), sharex=True, sharey=True)
+    for i, sn in enumerate(scen):
+        best = beste(metr, sn)
+        for j, o in enumerate(orgs):
+            ax = axes[i, j]
+            for b, c, lab in [(NUL, "#444444", "nulmeting"), (best, ORG_KLEUR[o], "beste: " + best.kort)]:
+                t, y = uur(runs[(sn, b)].ts, f"gebruik_{o}_pct")
+                gem = np.mean(runs[(sn, b)].ts[f"gebruik_{o}_pct"])
+                ax.plot(t, y, color=c, lw=1.0 if b == NUL else 1.3, alpha=0.7 if b == NUL else 1.0,
+                        label=f"{lab} (gem. {gem:.0f}%)")
+            ax.axhline(90, color="red", ls=":", lw=0.8)
+            ax.set_ylim(0, 105)
+            ax.legend(fontsize=7, loc="upper right")
+            as_tijd(ax, horizon)
+            ax.tick_params(labelsize=7)
+            if i == 0:
+                ax.set_title(f"{o} ({ORGANISATIES[o][0]} GPU's x {ORGANISATIES[o][1]})", fontsize=11)
+            if j == 0:
+                ax.set_ylabel(f"{sn}\nbezetting %", fontsize=9)
+    fig.suptitle("Bezetting van de eigen GPU-capaciteit per organisatie (eigen werk + werk voor anderen), uurgemiddelde. "
+                 f"Grijs = nulmeting, kleur = beste combinatie; rode stippellijn = 90% - "
+                 f"{'week' if horizon == 7 else 'maand'} - {SIM}", fontsize=11)
+    fig.autofmt_xdate()
+    save(fig, naam, dpi=95)
+
+
+def fig_belasting_org(org, metr, horizon, naam):
+    """Belasting per organisatie per scenario: gemiddeld, P95 en piek, nulmeting en beste combinatie."""
+    scen = list(scenarios(horizon))
+    orgs = list(ORGANISATIES)
+    maten = [("bezetting_gem_pct", "gemiddeld"), ("bezetting_p95_pct", "P95"), ("bezetting_piek_pct", "piek"),
+             ("kwartieren_vol_pct", "kwartieren >90% vol")]
+    fig, axes = plt.subplots(1, len(maten), figsize=(24, 5.5), sharey=False)
+    breedte = 0.8 / (2 * len(orgs))
+    for ax, (k, titel) in zip(axes, maten):
+        for si, sn in enumerate(scen):
+            for v, b in enumerate([NUL, beste(metr, sn)]):
+                for oi, o in enumerate(orgs):
+                    x = si - 0.4 + (v * len(orgs) + oi + 0.5) * breedte
+                    val = org[(sn, b)][k][o]
+                    ax.bar(x, val, breedte * 0.95, color=ORG_KLEUR[o], alpha=1.0 if v == 0 else 0.5,
+                           hatch=None if v == 0 else "//", edgecolor="white", lw=0.3,
+                           label=(o if si == 0 and v == 0 else None))
+                    ax.text(x, val, f"{val:.0f}", ha="center", va="bottom", fontsize=5.5, rotation=90)
+        ax.set_xticks(range(len(scen)), [s.replace(" (", "\n(") for s in scen], fontsize=8)
+        ax.set_title(f"Bezetting {titel} [%]", fontsize=10)
+        ax.grid(alpha=0.3, axis="y")
+    axes[0].legend(fontsize=8, title="links vol = nulmeting\nrechts gearceerd = beste", title_fontsize=7)
+    fig.suptitle("Belasting per organisatie per scenario (t.o.v. de eigen GPU-capaciteit) - "
+                 f"{'week' if horizon == 7 else 'maand'} - {SIM}", fontsize=11)
     save(fig, naam)
+
+
+def fig_metrics_org(org, metr, horizon, naam):
+    """Elke metric per organisatie (één lijn per organisatie) over alle 24 hefboomcombinaties, per scenario."""
+    scen = list(scenarios(horizon))
+    bel = sorted(beleiden(), key=lambda b: (b.batchvenster, b.grootte, b.headroom))
+    x = np.arange(len(bel))
+    fig, axes = plt.subplots(len(ORG_METRICS), len(scen), figsize=(26, 3.0 * len(ORG_METRICS)), sharex=True)
+    for j, sn in enumerate(scen):
+        best = beste(metr, sn)
+        for i, (k, titel, _) in enumerate(ORG_METRICS):
+            ax = axes[i, j]
+            for o in ORGANISATIES:
+                ax.plot(x, [org[(sn, b)][k][o] for b in bel], "o-", ms=2.5, lw=1.2, color=ORG_KLEUR[o], label=o)
+            ax.axvline(bel.index(NUL), color="grey", lw=0.8)
+            ax.axvline(bel.index(best), color="red", lw=0.8, ls="--")
+            for g in range(1, 6):
+                ax.axvline(g * 4 - 0.5, color="#dddddd", lw=0.6)
+            ax.grid(alpha=0.3, axis="y")
+            ax.tick_params(labelsize=7)
+            if i == 0:
+                ax.set_title(f"{sn}\n(grijs = nulmeting, rood = beste: {best.kort})", fontsize=9)
+            if j == 0:
+                ax.set_ylabel(titel, fontsize=8)
+            if i == len(ORG_METRICS) - 1:
+                ax.set_xticks(x, [b.kort for b in bel], rotation=90, fontsize=6.5)
+    axes[0, 0].legend(fontsize=8, ncol=2)
+    fig.suptitle("Metrics per organisatie voor alle hefboomcombinaties (x-as: headroom | batchvenster | groottebeleid, "
+                 f"in blokken van 4 headroomwaarden) - {'week' if horizon == 7 else 'maand'} - {SIM}", fontsize=12)
+    fig.tight_layout(rect=(0, 0, 1, 0.98))
+    fig.savefig(FIG / naam, dpi=80)
+    plt.close(fig)
+
+
+def fig_ranglijst(metr, horizon, naam):
+    """Welke hefboomcombinatie presteert het best in welk scenario (totaalscore)."""
+    scen = list(scenarios(horizon))
+    bel = beleiden()
+    sc = {sn: totaalscore(metr, sn) for sn in scen}
+    gem = {b: np.mean([sc[sn][b] for sn in scen]) for b in bel}
+    bel = sorted(bel, key=lambda b: -gem[b])
+    data = np.array([[sc[sn][b] for sn in scen] + [gem[b]] for b in bel])
+    fig, ax = plt.subplots(figsize=(13, 11))
+    ax.imshow(data, cmap="RdYlGn", vmin=-0.6, vmax=0.6, aspect="auto")
+    for i, b in enumerate(bel):
+        for j in range(data.shape[1]):
+            sn = scen[j] if j < len(scen) else None
+            tekst = f"{data[i, j]:+.2f}"
+            if sn and not toelaatbaar(metr, sn, b):
+                tekst += " x"
+            vet = sn is not None and b == beste(metr, sn)
+            ax.text(j, i, tekst + (" *" if vet else ""), ha="center", va="center", fontsize=8,
+                    fontweight="bold" if vet else "normal")
+    ax.set_xticks(range(data.shape[1]), [s.replace(" (", "\n(") for s in scen] + ["gemiddeld\nover scenario's"],
+                  fontsize=8)
+    ax.set_yticks(range(len(bel)), [label(b) for b in bel], fontsize=8)
+    ax.set_title("Ranglijst hefboomcombinaties: totaalscore = gemiddelde verbetering t.o.v. de nulmeting over\n"
+                 "P95-belasting, kwartieren >90%, chat, chat gemeenten, kritiek, deadlines, extern en kosten (+1 = overal "
+                 "de beste waarde).\n* = beste per scenario; x = verslechtert chat, deadlines of extern t.o.v. de "
+                 f"nulmeting - {'week' if horizon == 7 else 'maand'} - {SIM}", fontsize=9)
+    fig.tight_layout()
+    fig.savefig(FIG / naam, dpi=100)
+    plt.close(fig)
+
+
+NORM_CHAT, NORM_KRITIEK = 95.0, 95.0
+
+
+def doelen(beleid: Beleid) -> dict:
+    """Doel per organisatie: de norm (95%), maar nooit strenger dan wat vandaag (vraag x1, huidige GPU's)
+    met hetzelfde beleid gehaald wordt. Zo meten we het capaciteitstekort, niet wat capaciteit niet kan
+    oplossen (bijv. kritieke vertaalprompts van gemeenten die alleen al ~9 s rekentijd hebben)."""
+    om = InferentieNetwerk(beleid, Scenario("vandaag"), 7).run().metrics_per_org()
+    return {k: {o: min(norm, v) - 0.5 for o, v in om[k].items()}
+            for k, norm in (("chat_binnen_10s_pct", NORM_CHAT), ("kritiek_binnen_5s_pct", NORM_KRITIEK))}
+
+
+def tekort(om, doel) -> float:
+    """Hoe ver de organisaties van hun doel af zitten (0 = alles gehaald)."""
+    return (sum(max(0.0, doel[k][o] - om[k][o]) for k in doel for o in om[k])
+            + 10 * sum(om["gemiste_deadlines"].values()))
+
+
+def capaciteit_bij(vraagfactor: float, beleid: Beleid, stap: int = 2, max_iter: int = 40):
+    """Gretig: voeg steeds `stap` GPU's toe bij de organisatie waar het tekort het meest daalt."""
+    extra = {o: 0 for o in ORGANISATIES}
+    pad = []
+    doel = doelen(beleid)
+
+    def run(ex):
+        sc = Scenario(f"vraag x{vraagfactor}", vraagfactor=vraagfactor, extra_gpus=tuple(ex.items()))
+        m = InferentieNetwerk(beleid, sc, 7).run()
+        return m.metrics(), m.metrics_per_org()
+
+    mt, om = run(extra)
+    pad.append((dict(extra), tekort(om, doel), mt, om))
+    for _ in range(max_iter):
+        if tekort(om, doel) <= 0:
+            break
+        kandidaten = []
+        for o in ORGANISATIES:
+            ex = {**extra, o: extra[o] + stap}
+            kandidaten.append((tekort(run(ex)[1], doel), ORGANISATIES[o][1] * -1, o, ex))
+        _, _, o, extra = min(kandidaten)
+        mt, om = run(extra)
+        pad.append((dict(extra), tekort(om, doel), mt, om))
+        # Stop als 3 stappen samen het tekort niet meer dan 1 punt verlagen: de rest is geen capaciteitsprobleem.
+        if len(pad) > 3 and pad[-4][1] - pad[-1][1] < 1.0:
+            pad = pad[:-3]
+            break
+    return pad
+
+
+def fig_capaciteit(naam, vraagfactor=2.5):
+    """Hoeveel extra GPU's zijn nodig als alle vraag x2,5 wordt (week)?"""
+    varianten = [(NUL, "nulmeting"), (Beleid(headroom=0.2, batchvenster=True, grootte=1), "H20 | venster | klein1e")]
+    fig, axes = plt.subplots(1, 3, figsize=(22, 6))
+    # a) proportioneel: elke organisatie krijgt hetzelfde percentage extra GPU's
+    factoren = [1.0, 1.5, 2.0, 2.25, 2.5, 2.75, 3.0]
+    rijen = []
+    for (b, lab), c in zip(varianten, ["#444444", "#d95f02"]):
+        chat, minchat = [], []
+        for f in factoren:
+            ex = tuple((o, round(g * (f - 1))) for o, (g, _) in ORGANISATIES.items())
+            m = InferentieNetwerk(b, Scenario("x", vraagfactor=vraagfactor, extra_gpus=ex), 7).run()
+            om = m.metrics_per_org()
+            chat.append(m.metrics()["interactief_binnen_10s_pct"])
+            minchat.append(min(om["chat_binnen_10s_pct"].values()))
+        totaal = [sum(round(g * (f - 1)) for g, _ in ORGANISATIES.values()) for f in factoren]
+        axes[0].plot(totaal, chat, "o-", color=c, label=f"{lab}: chat alle organisaties")
+        axes[0].plot(totaal, minchat, "s--", color=c, alpha=0.7, label=f"{lab}: slechtste organisatie")
+    axes[0].axhline(95, color="red", ls=":", lw=0.8)
+    axes[0].set_xlabel("extra GPU's in totaal (nu 24), naar rato verdeeld")
+    axes[0].set_ylabel("chat binnen 10 s [% tokens]")
+    axes[0].set_title(f"a) Vraag x{vraagfactor}: alle organisaties evenveel % erbij", fontsize=10)
+    axes[0].grid(alpha=0.3)
+    axes[0].legend(fontsize=7)
+    # b/c) gretige verdeling: waar helpt een extra GPU het meest?
+    for (b, lab), ax in zip(varianten, axes[1:]):
+        pad = capaciteit_bij(vraagfactor, b)
+        stappen = np.arange(len(pad))
+        onder = np.zeros(len(pad))
+        for o in ORGANISATIES:
+            v = np.array([p[0][o] for p in pad], dtype=float)
+            ax.bar(stappen, v, bottom=onder, color=ORG_KLEUR[o], label=o)
+            onder += v
+        ax2 = ax.twinx()
+        ax2.plot(stappen, [p[1] for p in pad], "k.-", lw=1, label="tekort t.o.v. normen")
+        ax2.set_ylabel("tekort (%-punten onder het doel + 10 per gemiste deadline)", fontsize=8)
+        eind = pad[-1][0]
+        ax.set_title(f"{'b' if ax is axes[1] else 'c'}) Gretige verdeling, {lab}\nnodig: "
+                     + ", ".join(f"{o} +{n}" for o, n in eind.items()) + f" = +{sum(eind.values())} GPU's",
+                     fontsize=9)
+        ax.set_xlabel("stap (telkens +2 GPU's waar het tekort het meest daalt)")
+        ax.set_ylabel("extra GPU's (gestapeld)")
+        ax.legend(fontsize=7, loc="upper left")
+        rijen.append((lab, eind, pad[-1][1], pad[-1][2], pad[-1][3]))
+    fig.suptitle(f"Hoeveel extra GPU's bij x{vraagfactor} zoveel aanvragen? Doel per organisatie: chat >= 95% binnen "
+                 "10 s en kritiek >= 95% binnen 5 s (of het niveau van vandaag als dat lager is), geen gemiste "
+                 f"deadlines - week - {SIM}", fontsize=11)
+    save(fig, naam)
+    with (RES / f"capaciteit_vraag_x{vraagfactor}.csv").open("w", newline="") as fh:
+        w = csv.writer(fh)
+        w.writerow(["beleid", *[f"extra_{o}" for o in ORGANISATIES], "extra_totaal", "tekort",
+                    *[f"chat_{o}" for o in ORGANISATIES], "p95_belasting_pct"])
+        for lab, eind, tk, mt, om in rijen:
+            w.writerow([lab, *eind.values(), sum(eind.values()), round(tk, 2),
+                        *[round(om["chat_binnen_10s_pct"][o], 1) for o in ORGANISATIES],
+                        round(mt["p95_belasting_pct"], 1)])
+    return rijen
 
 
 def main():
@@ -398,18 +634,29 @@ def main():
     for old in [*FIG.glob("week_*.png"), *FIG.glob("maand_*.png")]:
         old.unlink()
     for horizon, tag in ((7, "week"), (30, "maand")):
-        runs, metr = draai_alles(horizon)
-        fig_tijdreeks(runs, metr, horizon, f"{tag}_1_tijdreeks_nulmeting_vs_beste.png")
-        fig_duurkromme(runs, metr, horizon, f"{tag}_2_belastingduurkromme.png")
-        fig_scorekaart(metr, horizon, f"{tag}_3_scorekaart.png")
-        fig_afweging(metr, horizon, f"{tag}_4_afweging_piek_vs_chat.png")
-        fig_wachttijd_cdf(runs, horizon, f"{tag}_5_wachttijdverdeling.png")
-        fig_dag_uur(runs, metr, horizon, f"{tag}_6_kalender_dag_x_uur.png")
-        fig_over_tijd(runs, horizon, f"{tag}_7_metrics_per_dag.png")
-        fig_kosten(runs, metr, horizon, f"{tag}_8_kosten_per_organisatie.png")
+        runs, metr, org = draai_alles(horizon)
+        fig_tijdreeks(runs, metr, horizon, f"{tag}_01_tijdreeks_nulmeting_vs_beste.png")
+        fig_bezetting_org(runs, metr, horizon, f"{tag}_02_bezetting_per_organisatie.png")
+        fig_belasting_org(org, metr, horizon, f"{tag}_03_belasting_per_organisatie_per_scenario.png")
+        fig_ranglijst(metr, horizon, f"{tag}_04_ranglijst_hefbomen.png")
+        fig_metrics_org(org, metr, horizon, f"{tag}_05_metrics_per_organisatie.png")
+        fig_scorekaart(metr, horizon, f"{tag}_06_scorekaart.png")
+        fig_duurkromme(runs, metr, horizon, f"{tag}_07_belastingduurkromme.png")
+        fig_afweging(metr, horizon, f"{tag}_08_afweging_piek_vs_chat.png")
+        fig_wachttijd_cdf(runs, horizon, f"{tag}_09_wachttijdverdeling.png")
+        fig_dag_uur(runs, metr, horizon, f"{tag}_10_kalender_dag_x_uur.png")
+        fig_over_tijd(runs, horizon, f"{tag}_11_metrics_per_dag.png")
+        fig_kosten(runs, metr, horizon, f"{tag}_12_kosten_per_organisatie.png")
         for sn in scenarios(horizon):
             print(f"{tag} {sn}: beste = {beste(metr, sn).naam}", flush=True)
-    fig_capaciteit("week_9_capaciteitsvragen.png")
+            for o in ORGANISATIES:
+                om = org[(sn, NUL)]
+                print(f"    {o:11s} nulmeting: gem {om['bezetting_gem_pct'][o]:5.1f}%  P95 "
+                      f"{om['bezetting_p95_pct'][o]:5.1f}%  piek {om['bezetting_piek_pct'][o]:5.1f}%  >90% "
+                      f"{om['kwartieren_vol_pct'][o]:5.1f}%", flush=True)
+        del runs
+    for lab, eind, tk, mt, om in fig_capaciteit("week_13_capaciteit_vraag_x2,5.png"):
+        print("capaciteit x2,5", lab, eind, "tekort", round(tk, 1), flush=True)
 
 
 if __name__ == "__main__":
