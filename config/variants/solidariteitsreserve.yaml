@@ -1,0 +1,9 @@
+id: solidariteitsreserve
+name: Solidariteitsreserve voor interactief werk
+description: >-
+  Iedere partner houdt 10% van zijn capaciteit vrij voor interactieve aanvragen van andere partners, ook als
+  hij zelf druk is.
+policy:
+  tiers:
+    - id: interactief
+      receiving_reserve_share: 0.10

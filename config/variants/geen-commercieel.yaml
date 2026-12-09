@@ -1,0 +1,11 @@
+id: geen-commercieel
+name: Geen commerciële capaciteit
+description: >-
+  Alleen overheid en onderzoek: interne data mag niet meer naar de commerciële EU-aanbieder. Test hoe
+  afhankelijk het netwerk is van commerciële capaciteit.
+policy:
+  data_classes:
+    - id: openbaar
+      allowed_relations: [eigen, federatie, onderzoek]
+    - id: intern
+      allowed_relations: [eigen, federatie, onderzoek]
