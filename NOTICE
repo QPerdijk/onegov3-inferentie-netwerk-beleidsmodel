@@ -9,10 +9,12 @@ https://github.com/govtechnl/onegov3-inferentie-netwerk (GovTechNL and partners)
 - data/        copied from data/ (CC BY 4.0), fictitious starter data
 - gateways/    copied from gateways/ (Apache-2.0)
 - docs/challenge/  a reference copy of the starter repository, unchanged
-- abm/         new Mesa-based agent model. Reuses the fictitious data/ inputs and the calendar
-              assumptions in config/jaar.yaml. Calendar calculations follow our backend/app/year.py.
-              Its hourly router, queue and settlement are independent of the starter engine.
-              See abm/README.md and docs/wijzigingen-starter.md.
+- abm/         new Mesa-based agent model, with three Python source files and two self-contained CSV
+              inputs. The CSV data derives from fictitious data/ inputs, config/jaar.yaml and the
+              earlier backend/app/year.py calendar calculation, exported by scripts/export-abm-inputs.py.
+              Its hourly router, second-based work accounting and cost-sharing are independently written.
+              Government/research cost recovery has no margin; commercial charges are external invoices.
+              Field-level assumptions and original starter file paths are documented in abm/README.md.
 
 Code in this repository is licensed under Apache-2.0 (LICENSE). Data, rules and documentation are
 licensed under CC BY 4.0 (LICENSE-DATA).

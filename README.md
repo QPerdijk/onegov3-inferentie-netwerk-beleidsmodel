@@ -12,7 +12,7 @@ Challenge: [govtechnl/onegov3-inferentie-netwerk](https://github.com/govtechnl/o
 
 | Map | Wat |
 |---|---|
-| `abm/` | Nieuw zelfstandig Mesa-ABM: vier organisatieagents, werkitems, uurstappen over een jaar, deelplafonds en verrekening. Zie [abm/README.md](abm/README.md). |
+| `abm/` | Zelfstandig Mesa-ABM: drie Python-bestanden, README en twee CSV's. Vier overheidsrollen plus onderzoek en commercieel; uurstappen, GPU-seconden en kostendeling. Zie [abm/README.md](abm/README.md). |
 | `engine/` | De rekenmotor: router, dagsimulator, verrekening, marktmechanisme en mock-gateways (overgenomen uit de starter-repo, met twee reparaties in de gateways en optionele uitbreidingen voor het jaarmodel en de batchplanning: zie [docs/wijzigingen-starter.md](docs/wijzigingen-starter.md)) |
 | `data/` | Het netwerk (`network.yaml`), de regels (`policy.yaml`), scenario's en de vraag per kwartier |
 | `config/variants/` | Beleidsvarianten: kleine wijzigingen op de regels om keuzes te vergelijken |
@@ -30,11 +30,17 @@ bash scripts/abm.sh run --hours 48   # korte vergelijking: alleen lokaal tegenov
 bash scripts/abm.sh run              # dezelfde vergelijking voor een volledig kalenderjaar
 ```
 
-Dit prototype gebruikt een eigen Python-omgeving (Python 3.12+), de bestaande vraagdata en jaaraannames.
-Deelplafonds, kostprijzen en gedragsparameters staan in `abm/config.yaml`. Uitvoer is volledig gesimuleerd
-en komt onder `results/abm/`. De drie hoofdbestanden zijn `agents.py`, `model.py` en `model_run.py`, met
-commentaar en docstrings. Dit is een zelfstandige CLI-versie; de bestaande interface gebruikt nog de
-eerdere rekenmotor. Uitleg van de regels, uitvoer en beperkingen: [abm/README.md](abm/README.md).
+Dit prototype gebruikt een eigen Python-omgeving (Python 3.12+) en leest uitsluitend `abm/aanbieders.csv`
+en `abm/vraag.csv`. De bestaande demonstratiegegevens en jaarfactoren zijn hierin expliciet overgenomen.
+De README beschrijft alle CSV-kolommen, hun herkomst en wat later met AI nog onderbouwd moet worden.
+De drie hoofdbestanden hebben uitgebreid commentaar. Een kopie van alleen de zes kernbestanden draait
+zonder de rest van de repo. Standaard gaat uitvoer onder `abm/results/`.
+
+De tijdstap blijft één uur; werk wordt intern in GPU-seconden berekend. Overheid en onderzoek delen
+kosten zonder marge. Commercieel heeft een afzonderlijk fictief factuurtarief, zonder netwerkopslag.
+Schema 3 van de uitvoer gebruikt expliciete secondevelden; de CLI gebruikt nu `--data-dir`.
+Dit is een zelfstandige CLI-versie; de bestaande interface gebruikt nog de eerdere motor.
+Uitleg, bronnen en appkoppeling: [abm/README.md](abm/README.md).
 
 ## Bestaande interface
 

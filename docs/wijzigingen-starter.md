@@ -52,15 +52,23 @@ De rekenmotor in `engine/` is overgenomen uit de starter-repo (`docs/challenge/t
 
 ## 5. Zelfstandig Mesa-ABM naast de startermotor
 
-Op teamverzoek is een eerste ABM toegevoegd in `abm/`, met drie Python-hoofdbestanden: `agents.py`,
-`model.py` en `model_run.py`. Dit gebruikt de fictieve netwerk-, beleids- en vraagdata, de jaarfactoren
-uit `config/jaar.yaml` en de batchdeadlines. De kalenderberekening volgt onze eerdere implementatie in
-`backend/app/year.py`. Alle nieuwe gedrags- en kostprijsaannames staan in `abm/config.yaml`.
+Op teamverzoek is een ABM toegevoegd in `abm/`, met drie Python-hoofdbestanden: `agents.py`, `model.py`
+en `model_run.py`, een README en twee zelfstandige CSV's. De netwerk- en vraagdata, jaarfactoren en
+batchdeadlines zijn als invoer overgenomen in `aanbieders.csv` en `vraag.csv`. De runtime leest geen
+bestanden buiten die map. `scripts/export-abm-inputs.py` documenteert de herhaalbare historische omzetting.
+De README en de CSV-velden source/fact/assumption benoemen de precieze herkomst en ontbrekende data.
 
-De ABM-router, uurwachtrijen en verrekening zijn nieuw geschreven. De vier organisatieagents bepalen
-hun eigen capaciteitsaanbod en prijs. Deelplafonds zijn harde maxima; eigen en extern werk gebruiken
-dezelfde capaciteit. Er is geen overname van de starter-switchingtol of solidariteitsreserve. Werk
-blijft over dagen bewaard. De nieuwe code heeft commentaar en docstrings en eigen gedragscontroles.
+De ABM-router, uurwachtrijen en verrekening zijn nieuw geschreven. Er zijn vier overheidsrollen en twee
+typen externe aanbieders: onderzoek en commercieel. De uurstap blijft behouden op expliciet verzoek
+van Bruce. Intern zijn werk en tijd GPU-seconden/seconden. Publieke en onderzoeksaanbieders rekenen
+vaste en variabele kosten zonder marge toe; commerciële facturen zijn aparte externe kosten.
+De aanvankelijk door de agent bedachte schaarsteopslag, machtskorting en kooplimieten zijn op verzoek
+van Bruce verwijderd. Nieuwe demo-kostprijzen zijn herkenbaar als aannames gelabeld.
+
+Deelplafonds zijn harde maxima; eigen en extern werk gebruiken dezelfde capaciteit. De oude
+switchingtol en solidariteitsreserve zijn niet overgenomen. Werk blijft over dagen bewaard. De code
+heeft uitgebreid commentaar, docstrings en gedragscontroles in `tests/test_abm.py`. De to-do voor betere
+deadlinebewuste routering blijft open. De nieuwe uitvoer is schema 3 met expliciete secondevelden.
 
 Er is voor dit ABM niets gewijzigd in `engine/`, `data/`, `gateways/` of `docs/challenge/`. De bestaande
 frontend en API blijven de eerdere motor gebruiken. Gatewaypaden in het ABM zijn gesimuleerd, zonder
