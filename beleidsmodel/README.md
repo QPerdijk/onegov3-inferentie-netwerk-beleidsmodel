@@ -25,6 +25,7 @@ python3 -m venv .venv
 | `experimenten.py` | Alle combinaties draaien en de figuren maken |
 | `ema_koppeling.py` | Koppeling met de [EMA Workbench](https://emaworkbench.readthedocs.io/) |
 | `draai.py` | Eén run met zelfgekozen hefboomwaarden naast de nulmeting |
+| `dashboard_data.py` | Maakt `dashboard/kpi.json`, `org.json` en `tijd.json` voor het online dashboard; `dashboard/index.html` en `app.js` zijn de pagina |
 | `vergelijk_starter.py` | Vergelijking met de startermotor (`engine/`) |
 
 ## XLRM

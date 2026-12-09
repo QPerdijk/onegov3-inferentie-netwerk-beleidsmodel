@@ -1,0 +1,186 @@
+<meta name="dash-one-writer">
+<meta name="dash-form" content="dashboard">
+<style>
+.bm { font-family: var(--font-anthropic-sans); color: var(--color-fg); display: flex; flex-direction: column; gap: var(--cds-gap-xl); }
+.bm-title { font-family: var(--font-anthropic-serif); font-weight: 400; font-size: var(--cds-font-size-title); margin: 0; }
+.bm-sub { color: var(--color-fg-muted); font-size: var(--cds-font-size-body); margin: var(--cds-gap-xs) 0 0; max-width: 70em; }
+.bm-take { font-size: var(--cds-font-size-heading); margin: var(--cds-gap-md) 0 0; max-width: 60em; line-height: 1.4; }
+.bm-controls { display: flex; flex-wrap: wrap; gap: var(--cds-gap-md); align-items: center; }
+.bm-controls label { display: flex; gap: var(--cds-gap-sm); align-items: center; font-size: var(--cds-font-size-body); }
+.bm-best { font-size: var(--cds-font-size-body); color: var(--color-fg-muted); }
+.bm-best b { color: var(--color-fg); }
+.bm h2 { font-size: var(--cds-font-size-heading); font-weight: var(--cds-font-weight-medium); margin: 0 0 var(--cds-gap-xs); }
+.bm-note { color: var(--color-fg-muted); font-size: var(--cds-font-size-caption); margin: 0 0 var(--cds-gap-sm); max-width: 70em; }
+.bm-cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: var(--cds-gap-md); }
+.bm-card { background: var(--color-panel); border: 1px solid var(--color-border-line); border-radius: var(--cds-radius); padding: var(--cds-pad-lg); display: flex; flex-direction: column; gap: var(--cds-gap-xs); }
+.bm-card-t { font-size: var(--cds-font-size-caption); color: var(--color-fg-muted); }
+.bm-card-v { font-family: var(--font-anthropic-serif); font-size: var(--cds-font-size-title); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.bm-card-v .bm-nul { color: var(--color-fg-muted); font-size: var(--cds-font-size-heading); }
+.bm-arrow { color: var(--color-fg-muted); font-size: var(--cds-font-size-body); margin: 0 4px; }
+.bm-card-d { font-size: var(--cds-font-size-caption); font-weight: var(--cds-font-weight-medium); }
+.bm-card-x { font-size: var(--cds-font-size-caption); color: var(--color-fg-muted); margin: 0; }
+.bm-good { color: var(--color-ok); } .bm-bad { color: var(--color-bad); } .bm-same { color: var(--color-fg-muted); }
+.bm-panel { background: var(--color-panel); border: 1px solid var(--color-border-line); border-radius: var(--cds-radius); padding: var(--cds-pad-lg); }
+.bm-chart { position: relative; min-height: 260px; }
+.bm-chart svg { display: block; overflow: visible; }
+.bm-chart .tick text { fill: var(--cds-text-secondary); font-size: var(--cds-font-size-caption); }
+.bm-tip { position: absolute; pointer-events: none; background: var(--cds-surface-popover); border: 1px solid var(--cds-border); box-shadow: var(--cds-shadow-popover); border-radius: var(--cds-radius); padding: 6px 8px; font-size: var(--cds-font-size-caption); white-space: nowrap; z-index: 2; }
+.bm-tip .bm-tip-h { color: var(--cds-text-secondary); margin-bottom: 2px; }
+.bm-legend { display: flex; flex-wrap: wrap; gap: var(--cds-gap-md); font-size: var(--cds-font-size-caption); color: var(--color-fg-muted); margin: 0 0 var(--cds-gap-sm); }
+.bm-legend span { display: inline-flex; align-items: center; gap: 6px; }
+.bm-sw { display: inline-block; width: 14px; height: 3px; border-radius: 2px; }
+.bm-row2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(380px, 1fr)); gap: var(--cds-gap-md); }
+.bm-tablewrap { overflow-x: auto; }
+.bm-table { border-collapse: collapse; width: 100%; font-size: var(--cds-font-size-caption); font-variant-numeric: tabular-nums; }
+.bm-table th, .bm-table td { padding: 6px 8px; border-bottom: 1px solid var(--color-border-line); text-align: right; white-space: nowrap; }
+.bm-table th { color: var(--color-fg-muted); font-weight: var(--cds-font-weight-medium); vertical-align: bottom; white-space: normal; min-width: 70px; }
+.bm-table th:first-child, .bm-table td:first-child, .bm-table th:nth-child(2), .bm-table td:nth-child(2) { text-align: left; }
+.bm-rank { display: grid; gap: 2px; font-size: var(--cds-font-size-caption); font-variant-numeric: tabular-nums; min-width: 560px; }
+.bm-rank div { padding: 4px 6px; }
+.bm-rank .bm-rh { color: var(--color-fg-muted); font-weight: var(--cds-font-weight-medium); }
+.bm-rank .bm-rc { text-align: center; border-radius: 3px; }
+.bm-rank .bm-rl { white-space: nowrap; }
+.bm-rank .bm-sel { outline: 2px solid var(--color-fg); outline-offset: -2px; }
+.bm details { font-size: var(--cds-font-size-body); }
+.bm details summary { cursor: pointer; font-weight: var(--cds-font-weight-medium); }
+.bm dl { display: grid; grid-template-columns: minmax(140px, 220px) 1fr; gap: 6px 16px; margin: var(--cds-gap-md) 0; }
+.bm dt { font-weight: var(--cds-font-weight-medium); }
+.bm dd { margin: 0; color: var(--color-fg-muted); }
+@media (max-width: 520px) { .bm dl { grid-template-columns: 1fr; } .bm-row2 { grid-template-columns: 1fr; } }
+</style>
+
+<div class="bm" data-read lang="nl">
+  <header id="kop">
+    <h1 class="bm-title">Beleidsmodel LLM-picker: gedeelde GPU-capaciteit tussen overheden</h1>
+    <p class="bm-sub">Gesimuleerd met fictieve data, een week (ma 1 t/m zo 7 maart 2027). Vier overheden (ministerie, uitvoering, provincie, gemeenten) delen 27 referentie-GPU's; onderzoek-ai en eu-cloud zijn externe partijen. Nulmeting = geen headroom, geen batchvenster, gewone volgorde. Beste = de hefboomcombinatie met de hoogste totaalscore die chat, deadlines en extern niet slechter maakt.</p>
+    <p class="bm-take" data-draw="takeaway" data-source="kpi">—</p>
+  </header>
+
+  <div class="bm-controls" id="keuze">
+    <label>Scenario
+      <select class="dash-select" id="bm-scenario" aria-label="Scenario">
+        <option value="S0">S0 nulmeting (gewone week)</option>
+        <option value="S1">S1 uitval ministerie (di–do)</option>
+        <option value="S2">S2 aangifte (chat uitvoering ×1,5)</option>
+        <option value="S3">S3 druk (alle vraag ×2)</option>
+      </select>
+    </label>
+    <span class="bm-best">Beste combinatie (headroom | batchvenster | groottebeleid): <b data-draw="bestname" data-source="kpi">—</b></span>
+  </div>
+
+  <section id="kerncijfers">
+    <h2>Kerncijfers: nulmeting → beste combinatie</h2>
+    <p class="bm-note">Grijs = nulmeting, groot = beste combinatie. Groen is beter, rood slechter, ongeacht of het getal stijgt of daalt.</p>
+    <div class="bm-cards">
+      <div class="bm-card" id="kaart-p95"><div class="bm-card-t">P95-belasting [%]</div>
+        <div class="bm-card-v"><span class="bm-nul" data-draw="kv" data-k="p95_belasting_pct" data-v="nul">—</span><span class="bm-arrow">→</span><span data-draw="kv" data-k="p95_belasting_pct" data-v="beste">—</span></div>
+        <div class="bm-card-d" data-draw="kd" data-k="p95_belasting_pct" data-dir="-1" data-eps="0.5">—</div>
+        <p class="bm-card-x">De belasting van alle overheids-GPU's die 95% van de kwartieren niet overschrijdt. Alleen de drukste 5% (ongeveer 8,5 uur) zit erboven.</p></div>
+      <div class="bm-card" id="kaart-vol"><div class="bm-card-t">Kwartieren &gt;90% vol [%]</div>
+        <div class="bm-card-v"><span class="bm-nul" data-draw="kv" data-k="kwartieren_zonder_headroom_pct" data-v="nul">—</span><span class="bm-arrow">→</span><span data-draw="kv" data-k="kwartieren_zonder_headroom_pct" data-v="beste">—</span></div>
+        <div class="bm-card-d" data-draw="kd" data-k="kwartieren_zonder_headroom_pct" data-dir="-1" data-eps="0.5">—</div>
+        <p class="bm-card-x">Hoe vaak een organisatie meer dan 90% van haar eigen GPU's gebruikt: momenten zonder buffer.</p></div>
+      <div class="bm-card" id="kaart-chat"><div class="bm-card-t">Chat binnen 10 s [% tokens]</div>
+        <div class="bm-card-v"><span class="bm-nul" data-draw="kv" data-k="interactief_binnen_10s_pct" data-v="nul">—</span><span class="bm-arrow">→</span><span data-draw="kv" data-k="interactief_binnen_10s_pct" data-v="beste">—</span></div>
+        <div class="bm-card-d" data-draw="kd" data-k="interactief_binnen_10s_pct" data-dir="1" data-eps="0.5">—</div>
+        <p class="bm-card-x">Deel van de chattokens dat binnen 10 seconden klaar is (norm: vrijwel direct).</p></div>
+      <div class="bm-card" id="kaart-chatgem"><div class="bm-card-t">Chat gemeenten binnen 10 s [% tokens]</div>
+        <div class="bm-card-v"><span class="bm-nul" data-draw="kv" data-k="chat_gemeenten_binnen_10s_pct" data-v="nul">—</span><span class="bm-arrow">→</span><span data-draw="kv" data-k="chat_gemeenten_binnen_10s_pct" data-v="beste">—</span></div>
+        <div class="bm-card-d" data-draw="kd" data-k="chat_gemeenten_binnen_10s_pct" data-dir="1" data-eps="0.5">—</div>
+        <p class="bm-card-x">Gemeenten hebben geen eigen middel-model en zijn voor chat afhankelijk van anderen.</p></div>
+      <div class="bm-card" id="kaart-kritiek"><div class="bm-card-t">Kritiek binnen 5 s [% tokens]</div>
+        <div class="bm-card-v"><span class="bm-nul" data-draw="kv" data-k="kritiek_binnen_5s_pct" data-v="nul">—</span><span class="bm-arrow">→</span><span data-draw="kv" data-k="kritiek_binnen_5s_pct" data-v="beste">—</span></div>
+        <div class="bm-card-d" data-draw="kd" data-k="kritiek_binnen_5s_pct" data-dir="1" data-eps="0.5">—</div>
+        <p class="bm-card-x">Kritiek werk gaat altijd voor; de norm van 5 s komt uit het governance-document.</p></div>
+      <div class="bm-card" id="kaart-deadlines"><div class="bm-card-t">Gemiste batch-deadlines [aantal]</div>
+        <div class="bm-card-v"><span class="bm-nul" data-draw="kv" data-k="gemiste_batch_deadlines" data-v="nul" data-d="0">—</span><span class="bm-arrow">→</span><span data-draw="kv" data-k="gemiste_batch_deadlines" data-v="beste" data-d="0">—</span></div>
+        <div class="bm-card-d" data-draw="kd" data-k="gemiste_batch_deadlines" data-dir="-1" data-eps="0.5">—</div>
+        <p class="bm-card-x">Batchopdrachten die te laat klaar zijn, of nog openstaan terwijl hun deadline in de week viel.</p></div>
+      <div class="bm-card" id="kaart-extern"><div class="bm-card-t">Tokens extern [%]</div>
+        <div class="bm-card-v"><span class="bm-nul" data-draw="kv" data-k="aandeel_extern_tokens_pct" data-v="nul">—</span><span class="bm-arrow">→</span><span data-draw="kv" data-k="aandeel_extern_tokens_pct" data-v="beste">—</span></div>
+        <div class="bm-card-d" data-draw="kd" data-k="aandeel_extern_tokens_pct" data-dir="-1" data-eps="0.5">—</div>
+        <p class="bm-card-x">Deel van alle tokens bij onderzoek-ai of eu-cloud; alleen openbare data mag extern.</p></div>
+      <div class="bm-card" id="kaart-kosten"><div class="bm-card-t">Kosten [EUR per week]</div>
+        <div class="bm-card-v"><span class="bm-nul" data-draw="kv" data-k="kosten_totaal_eur" data-v="nul" data-d="0">—</span><span class="bm-arrow">→</span><span data-draw="kv" data-k="kosten_totaal_eur" data-v="beste" data-d="0">—</span></div>
+        <div class="bm-card-d" data-draw="kd" data-k="kosten_totaal_eur" data-dir="-1" data-eps="25">—</div>
+        <p class="bm-card-x">GPU-uren × tarief van de uitvoerder (overheid €1,15, eu-cloud €4,50; demo-aannames). Alleen werk dat binnen de week klaar is.</p></div>
+    </div>
+  </section>
+
+  <section id="belasting">
+    <h2>GPU-belasting van alle overheden samen</h2>
+    <p class="bm-note">Uurgemiddelde, in % van de 27 referentie-GPU's. De stippellijn ligt op 90%.</p>
+    <div class="bm-legend"><span><i class="bm-sw" data-sw="nul"></i>nulmeting</span><span><i class="bm-sw" data-sw="beste"></i>beste combinatie</span></div>
+    <div class="bm-panel"><div class="bm-chart dash-skeleton" id="grafiek-belasting" data-draw="load" data-source="tijd"></div></div>
+  </section>
+
+  <section id="per-organisatie">
+    <h2>GPU-belasting per organisatie</h2>
+    <p class="bm-note">Uurgemiddelde, in % van de eigen GPU's van elke organisatie, inclusief werk dat ze voor anderen uitvoert.</p>
+    <div class="bm-controls">
+      <label>Toon
+        <select class="dash-select" id="bm-variant" aria-label="Nulmeting of beste combinatie">
+          <option value="beste">beste combinatie</option>
+          <option value="nulmeting">nulmeting</option>
+        </select>
+      </label>
+    </div>
+    <div class="bm-legend"><span><i class="bm-sw" data-sw="ministerie"></i>ministerie</span><span><i class="bm-sw" data-sw="uitvoering"></i>uitvoering</span><span><i class="bm-sw" data-sw="provincie"></i>provincie</span><span><i class="bm-sw" data-sw="gemeenten"></i>gemeenten</span></div>
+    <div class="bm-panel"><div class="bm-chart dash-skeleton" id="grafiek-organisaties" data-draw="orgload" data-source="tijd"></div></div>
+  </section>
+
+  <section id="extern">
+    <h2>Extern ingekochte GPU-kracht per organisatie</h2>
+    <p class="bm-note">Onderzoek-ai en eu-cloud samen, uurgemiddelde, in referentie-GPU's. Doorgetrokken = beste combinatie, gestippeld = nulmeting. Weektotaal: nulmeting <b data-draw="exttot" data-variant="nulmeting">—</b>, beste <b data-draw="exttot" data-variant="beste">—</b> ref-GPU-uur.</p>
+    <div class="bm-legend"><span><i class="bm-sw" data-sw="ministerie"></i>ministerie</span><span><i class="bm-sw" data-sw="uitvoering"></i>uitvoering</span><span><i class="bm-sw" data-sw="provincie"></i>provincie</span><span><i class="bm-sw" data-sw="gemeenten"></i>gemeenten</span></div>
+    <div class="bm-panel"><div class="bm-chart dash-skeleton" id="grafiek-extern" data-draw="extern" data-source="tijd"></div></div>
+  </section>
+
+  <section id="tabel-organisaties">
+    <h2>Metrics per organisatie</h2>
+    <p class="bm-note">Bezetting geldt voor de eigen GPU's; chat, kritiek, deadlines, extern en kosten voor het werk dat de organisatie zelf vraagt. Netto uitgeleend: positief = helpt anderen, negatief = leunt op anderen.</p>
+    <div class="bm-tablewrap">
+      <table class="bm-table" data-source="org" data-row-key="rij">
+        <thead><tr>
+          <th data-field="organisatie">Organisatie</th>
+          <th>Variant</th>
+          <th data-field="bezetting_gem_pct">Bezetting gem. [%]</th>
+          <th data-field="bezetting_p95_pct">Bezetting P95 [%]</th>
+          <th data-field="kwartieren_vol_pct">Kwartieren &gt;90% [%]</th>
+          <th data-field="chat_binnen_10s_pct">Chat &lt;10 s [%]</th>
+          <th data-field="kritiek_binnen_5s_pct">Kritiek &lt;5 s [%]</th>
+          <th data-field="gemiste_deadlines">Gemiste deadlines</th>
+          <th data-field="tokens_bij_andere_overheid_pct">Bij andere overheid [%]</th>
+          <th data-field="tokens_extern_pct">Extern [%]</th>
+          <th data-field="netto_uitgeleend_gpu_uur">Netto uitgeleend [GPU-uur]</th>
+          <th data-field="kosten_eur">Kosten [EUR]</th>
+        </tr></thead>
+        <tbody data-draw="orgtable"></tbody>
+      </table>
+    </div>
+  </section>
+
+  <section id="ranglijst">
+    <h2>Welke hefboomcombinatie werkt het best, per scenario?</h2>
+    <p class="bm-note">Totaalscore: de gemiddelde verbetering t.o.v. de nulmeting over P95-belasting, kwartieren &gt;90%, chat, chat gemeenten, kritiek, deadlines, extern en kosten (gelijk gewicht; +1 = overal de beste waarde, 0 = gelijk aan de nulmeting). ✕ = maakt chat, deadlines of extern slechter en telt niet mee als beste. ★ = beste per scenario. Gesorteerd op het gemiddelde over de scenario's.</p>
+    <div class="bm-tablewrap"><div data-draw="rank" data-source="kpi score_gem"></div></div>
+  </section>
+
+  <details id="begrippen">
+    <summary>Hefbomen en metrics uitgelegd</summary>
+    <dl>
+      <dt>Headroom (0, 10, 20, 30%)</dt><dd>Elke organisatie houdt dit deel van haar GPU's vrij van batchwerk en van werk voor anderen. Eigen chat en kritiek werk mogen die ruimte wel gebruiken, zodat drukte direct wordt opgevangen.</dd>
+      <dt>Batchvenster (aan/uit)</dt><dd>Aan: batches draaien alleen doordeweeks 17:00–07:00 en in het weekend, gelijk verdeeld tot hun deadline. Dreigt een batch zijn deadline te missen, dan mag hij toch overdag draaien.</dd>
+      <dt>Groottebeleid</dt><dd>Bij gelijke categorie en prioriteit gaan korte prompts (≤2.000 tokens) voor lange; wat al een kwartier wacht, verliest die achterstand. De derde variant laat kleine batches (&lt;2 GPU-uur) direct draaien, ook buiten het venster.</dd>
+      <dt>P95-belasting</dt><dd>Elk kwartier: welk percentage van de 27 referentie-GPU's van de overheden samen in gebruik is. De P95 is de waarde waar 95% van de 672 kwartieren onder blijft.</dd>
+      <dt>Kwartieren &gt;90% vol</dt><dd>Aandeel kwartieren waarin een organisatie meer dan 90% van haar eigen GPU's gebruikt. Dat zijn momenten zonder buffer voor een onverwachte piek.</dd>
+      <dt>Chat binnen 10 s / kritiek binnen 5 s</dt><dd>Deel van de tokens dat binnen de norm klaar is: wachten in de rij, rekentijd en eventueel doorsturen. De wachttijd binnen een kwartier is een schatting met een wachtrijformule.</dd>
+      <dt>Gemiste batch-deadlines</dt><dd>Aantal batchopdrachten dat te laat of nog open is. Opdrachten zijn opgeknipt in stukken van hooguit 1 GPU-uur, maar we tellen hele opdrachten.</dd>
+      <dt>Tokens extern</dt><dd>Deel van alle tokens bij onderzoek-ai of eu-cloud. Alleen openbare data mag naar buiten, en batches alleen als hun deadline in gevaar is.</dd>
+      <dt>Kosten</dt><dd>GPU-uren maal het tarief van wie het werk uitvoert. Werk dat na de week doorloopt telt niet mee.</dd>
+      <dt>Netto uitgeleend</dt><dd>GPU-uren die een organisatie voor anderen draaide, min wat anderen voor haar draaiden.</dd>
+      <dt>Scenario's</dt><dd>S0 gewone week; S1 ministerie zonder capaciteit van dinsdag t/m donderdag; S2 chat van de uitvoeringsorganisatie ×1,5 op werkdagen 08–20 (aangifteperiode); S3 alle vraag ×2.</dd>
+    </dl>
+  </details>
+</div>
+<script src="app.js"></script>
