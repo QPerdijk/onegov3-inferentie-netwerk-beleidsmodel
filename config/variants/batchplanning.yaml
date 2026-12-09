@@ -1,0 +1,74 @@
+id: batchplanning
+name: Batch met eigen deadline
+description: >-
+  Batchwerk krijgt een deadline per soort opdracht in plaats van één norm van 8 uur, met een plafond van
+  5 dagen. Batchwerk dat aan het eind van de dag niet klaar is, schuift door naar de volgende dag in plaats
+  van te worden afgeschreven. Alle getallen zijn aannames. Vergelijk met 'batchplanning-voorrang'.
+
+# Geen wijzigingen op policy.yaml of network.yaml: alleen een extra sectie 'planning', die de rekenmotor
+# leest als de variant er een heeft (zie docs/BATCHPLANNING.md). Bij elke regel staat apart wat een
+# publiek feit is ('feit') en wat wij hebben aangenomen ('aanname').
+planning:
+  # De opdrachtgever geeft een deadline mee per batchopdracht. In de gesimuleerde vraagdata staat geen
+  # deadline, dus staan ze hier per organisatie en taak, alsof de opdrachtgever ze meestuurt.
+  # De eerste regel die past, geldt. Past er geen, dan geldt de norm van de tier (batch: 8 uur).
+  deadlines:
+    - org: uitvoering
+      tier: batch
+      task: classificeren
+      max_delay_h: 48
+      werk: Classificeren bezwaarschriften
+      feit: Op een bezwaar moet binnen 6 weken worden beslist, of 12 weken met een adviescommissie (Awb, art. 7:10).
+      aanname: Sorteren van binnengekomen bezwaren hoeft niet in één nacht; binnen twee dagen is ruim op tijd voor de behandelaar.
+    - org: uitvoering
+      tier: batch
+      task: samenvatten
+      max_delay_h: 24
+      werk: Samenvatten dossiers
+      feit: Er is geen wettelijke termijn voor de samenvatting zelf.
+      aanname: Behandelaars gebruiken de samenvatting de volgende werkdag.
+    - org: ministerie
+      tier: batch
+      task: samenvatten
+      max_delay_h: 120
+      werk: Samenvatten openbaar archief
+      feit: Er is geen termijn voor het samenvatten van een archief.
+      aanname: Geen haast; het plafond van 5 dagen geldt.
+    - org: ministerie
+      tier: batch
+      task: classificeren
+      max_delay_h: 24
+      werk: Classificeren beleidsdocumenten
+      feit: Er is geen wettelijke termijn.
+      aanname: Beleidsmedewerkers hebben het resultaat de volgende werkdag nodig.
+    - org: gemeenten
+      tier: batch
+      task: vertalen
+      max_delay_h: 24
+      werk: Vertalen publieksinformatie
+      feit: Er is geen wettelijke termijn.
+      aanname: De vertaling wordt de volgende dag gepubliceerd.
+    - org: gemeenten
+      tier: batch
+      task: classificeren
+      max_delay_h: 72
+      werk: Classificeren Woo-documenten
+      feit: Op een Woo-verzoek moet binnen 4 weken worden beslist, met 2 weken verdaging (Woo, art. 4.4).
+      aanname: Classificeren is een tussenstap; drie dagen laat genoeg tijd voor de beoordeling.
+    - org: provincie
+      tier: batch
+      task: analyse
+      max_delay_h: 72
+      werk: Analyse ruimtelijke plannen
+      feit: De termijn voor zienswijzen op een ontwerpbesluit is meestal 6 weken (Awb, afd. 3.4).
+      aanname: Drie dagen is genoeg om de analyse te gebruiken binnen die termijn.
+
+  # Plafond: geen opdracht mag langer wachten dan dit, wat de opdrachtgever ook meegeeft.
+  max_delay_cap:
+    - tier: batch
+      max_delay_h: 120
+      aanname: Een afspraak in het convenant, zodat niemand werk eindeloos laat liggen en de wachtrij voorspelbaar blijft.
+
+  # Doorschuiven: batchwerk dat na de nacht nog niet klaar is, blijft in de wachtrij van de volgende dag
+  # staan, in plaats van te worden afgeschreven. Kritiek en interactief werk schuiven niet door.
+  carry_over_tiers: [batch]

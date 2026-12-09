@@ -12,7 +12,7 @@ Challenge: [govtechnl/onegov3-inferentie-netwerk](https://github.com/govtechnl/o
 
 | Map | Wat |
 |---|---|
-| `engine/` | De rekenmotor: router, dagsimulator, verrekening, marktmechanisme en mock-gateways (overgenomen uit de starter-repo, met twee reparaties in de gateways en een optioneel argument in de simulator: zie [docs/wijzigingen-starter.md](docs/wijzigingen-starter.md)) |
+| `engine/` | De rekenmotor: router, dagsimulator, verrekening, marktmechanisme en mock-gateways (overgenomen uit de starter-repo, met twee reparaties in de gateways en optionele uitbreidingen voor het jaarmodel en de batchplanning: zie [docs/wijzigingen-starter.md](docs/wijzigingen-starter.md)) |
 | `data/` | Het netwerk (`network.yaml`), de regels (`policy.yaml`), scenario's en de vraag per kwartier |
 | `config/variants/` | Beleidsvarianten: kleine wijzigingen op de regels om keuzes te vergelijken |
 | `backend/` | FastAPI: een API om de motor heen |
@@ -28,7 +28,7 @@ De interface heeft acht pagina's, in een donker dashboard-ontwerp:
 - **Gateways:** vier echte HTTP-gateways, één per organisatie. Stuur een aanvraag als applicatie en zie de berichtenstroom: status opvragen, doorsturen naar een partner, en een partner die zelf weigert. Met een demo in zes stappen, een demo-klok en een knop om de gepubliceerde status te bevriezen.
 - **Scenario:** speel een dag af, en vergelijk naïeve met gecoördineerde routing.
 - **Verrekening:** wie leverde wat aan wie, netto posities en geldstromen.
-- **Jaar:** een heel jaar (2027), met groei, weekenden, vakanties en pieken rond wettelijke termijnen, zoals de aangifte inkomstenbelasting en de btw per kwartaal. De aannames staan in `config/jaar.yaml`, de uitleg in [docs/JAARMODEL.md](docs/JAARMODEL.md).
+- **Jaar:** een heel jaar (2027), met groei, weekenden, vakanties en pieken rond wettelijke termijnen, zoals de aangifte inkomstenbelasting en de btw per kwartaal. De aannames staan in `config/jaar.yaml`, de uitleg in [docs/JAARMODEL.md](docs/JAARMODEL.md). Kies je een andere variant, dan zie je ook wat die over het jaar verandert ten opzichte van het basisbeleid.
 - **Regels:** het actieve beleid en de varianten.
 
 Rechtsboven kies je een beleidsvariant. Die geldt dan voor alle pagina's.
@@ -78,6 +78,7 @@ Wat we veranderden, op volgorde. Wijzigingen aan de code uit de starter-repo sta
 | 9 dec | Cenker | **Reparatie mock-gateways** ([PR #1](https://github.com/daanvanwijk-code/Hackathon-2026-DEC/pull/1), `engine/inferentienet/gateway.py`). Gateways houden de drukte nu per urgentie bij. Daardoor raakt de solidariteitsreserve voor kritiek werk op (eerst nam een partner op 95% kritiek werk aan tot 295% bezetting) en blijft prioriteit behouden tussen gateways (eerst leek batchwerk bij een partner op kritiek werk). De status van een gateway bevat nu `load_by_tier` en `external_by_tier`; `POST /api/gateways/load` accepteert ook een bezetting per urgentie. Oude gateways en een enkel getal werken nog zoals voorheen. 8 nieuwe tests. |
 | 9 dec | Bruce | **Jaarmodel** (`config/jaar.yaml`, `backend/app/year.py`, pagina Jaar): 365 dagen met groei, weekenden, vakanties en pieken rond wettelijke termijnen (aangifte inkomstenbelasting, btw per kwartaal, WOZ, Prinsjesdag). Bij elke piek staat apart wat een publiek feit is en wat een aanname. `simulate.run()` kreeg daarvoor een optioneel argument. Zie [docs/JAARMODEL.md](docs/JAARMODEL.md). |
 | 9 dec | Cenker | **Dashboard-ontwerp** (PR #4): donkere stijl voor alle pagina's, zijbalk in groepen, en de nieuwe startpagina Overzicht. Alleen frontend. |
+| 9 dec | Bruce | **Batchplanning** (varianten `batchplanning` en `batchplanning-voorrang`): een deadline per batchopdracht in plaats van één norm van 8 uur, een plafond van 5 dagen, doorschuiven naar de volgende dag, en optioneel voorrang als de deadline nadert. Vergelijking met het basisbeleid op de pagina Jaar. Zie [docs/BATCHPLANNING.md](docs/BATCHPLANNING.md). |
 
 Niet veranderd door deze wijzigingen: de rekenregels van de router, de dagsimulator, de verrekening en de markt. De cijfers op de pagina's Scenario en Verrekening zijn dus gelijk aan die van de starter-repo.
 

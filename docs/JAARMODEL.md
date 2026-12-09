@@ -68,7 +68,7 @@ Wat opvalt:
 
 ## Wat het model níet doet
 
-- **Elke dag begint met lege wachtrijen.** Werk dat na 8 uur doorlopen na middernacht niet klaar is, telt als "niet klaar" en schuift niet door naar de volgende dag. In werkelijkheid zou een achterstand in april doorlopen in mei. Het model is daardoor op piekdagen te optimistisch over de dagen erna.
+- **Elke dag begint met lege wachtrijen.** Werk dat na 8 uur doorlopen na middernacht niet klaar is, telt als "niet klaar" en schuift niet door naar de volgende dag. In werkelijkheid zou een achterstand in april doorlopen in mei. Het model is daardoor op piekdagen te optimistisch over de dagen erna. De varianten `batchplanning` en `batchplanning-voorrang` laten batchwerk wél doorschuiven; zie [BATCHPLANNING.md](BATCHPLANNING.md).
 - **Het verloop binnen een dag is altijd dat van de gewone werkdag.** Een deadlinedag heeft in werkelijkheid waarschijnlijk een late avondpiek.
 - **Vraag en gedrag passen zich niet aan.** Niemand stelt werk uit als het druk is, en niemand koopt extra GPU's voor het aangifteseizoen.
 - **De capaciteit is het hele jaar gelijk.** Geen storingen, geen netcongestie, geen nieuwe hardware.

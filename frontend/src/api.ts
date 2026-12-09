@@ -271,6 +271,13 @@ export type YearAssumptions = {
   seasons: YearEvent[];
   peaks: YearEvent[];
 };
+export type YearOrgTier = { gpu_hours: number; mean_delay_s: number | null; within_norm_share: number | null; unfinished_chunks?: number };
+export type YearPlanning = {
+  deadlines?: { org?: string; tier: string; task?: string; data_class?: string; max_delay_h?: number; max_delay_s?: number; werk?: string; feit?: string; aanname?: string }[];
+  max_delay_cap?: { tier: string; max_delay_h?: number; max_delay_s?: number; aanname?: string }[];
+  promotion?: { tier: string; within_h?: number; within_s?: number; to_tier: string; aanname?: string };
+  carry_over_tiers?: string[];
+};
 export type YearDay = {
   date: string;
   weekday: string;
@@ -287,7 +294,8 @@ export type YearDay = {
   external_eur: number;
   deferred_chunks: number;
   unfinished_chunks: number;
-  org_tier: Record<string, { gpu_hours: number; mean_delay_s: number | null; within_norm_share: number | null }>;
+  carried_out_chunks?: number;
+  org_tier: Record<string, YearOrgTier>;
   sites: Record<string, { utilisation: number | null; own_users_within_norm_share: number | null }>;
   net_eur: Record<string, number>;
 };
@@ -303,8 +311,11 @@ export type YearAggregate = {
   deferred_chunks: number;
   unfinished_chunks: number;
   days_with_unfinished: number;
+  carried_out_chunks?: number;
+  days_with_carry_out?: number;
+  left_at_year_end_chunks?: number;
   net_eur: Record<string, number>;
-  org_tier: Record<string, { gpu_hours: number; mean_delay_s: number | null; within_norm_share: number | null }>;
+  org_tier: Record<string, YearOrgTier>;
 };
 export type YearResult = {
   year: number;
@@ -315,6 +326,7 @@ export type YearResult = {
   days: YearDay[];
   months: (YearAggregate & { month: number; label: string })[];
   total: YearAggregate;
+  planning?: YearPlanning | null;
 };
 
 export const yearApi = {
