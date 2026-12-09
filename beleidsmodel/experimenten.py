@@ -544,8 +544,8 @@ def fig_overzicht(runs, metr, org, horizon, naam):
     """Eén pagina: per scenario de kerncijfers (nulmeting -> beste), de belasting over de week en per organisatie."""
     scen = list(scenarios(horizon))
     orgs = list(ORGANISATIES)
-    fig = plt.figure(figsize=(26, 17))
-    gs = fig.add_gridspec(3, len(scen), height_ratios=[1.25, 1.0, 1.0], hspace=0.35, wspace=0.18)
+    fig = plt.figure(figsize=(26, 25))
+    gs = fig.add_gridspec(5, len(scen), height_ratios=[1.25, 1.0, 1.0, 1.0, 1.0], hspace=0.38, wspace=0.18)
     for j, sn in enumerate(scen):
         best = beste(metr, sn)
         n, b = metr[(sn, NUL)], metr[(sn, best)]
@@ -596,6 +596,19 @@ def fig_overzicht(runs, metr, org, horizon, naam):
                      "zwart = % kwartieren boven 90%", fontsize=9, loc="left")
         if j == 0:
             ax.legend(fontsize=7, loc="upper left")
+        # 4/5. GPU-belasting per organisatie over de week: nulmeting en beste combinatie
+        for r, (bb, lab) in enumerate([(NUL, "nulmeting"), (best, f"beste: {best.kort}")]):
+            ax = fig.add_subplot(gs[3 + r, j])
+            for o in orgs:
+                t, y = uur(runs[(sn, bb)].ts, f"gebruik_{o}_pct")
+                ax.plot(t, y, color=ORG_KLEUR[o], lw=1.1, label=o)
+            ax.axhline(90, color="red", ls=":", lw=0.8)
+            ax.set_ylim(0, 105)
+            as_tijd(ax, horizon)
+            ax.tick_params(labelsize=7)
+            ax.set_title(f"Per organisatie [% eigen GPU's], uurgem. - {lab}", fontsize=9, loc="left")
+            if j == 0:
+                ax.legend(fontsize=7, loc="lower left", ncol=2)
     fig.suptitle("OVERZICHT - een week per scenario: nulmeting (geen headroom, geen batchvenster, FIFO) tegenover de "
                  f"beste hefboomcombinatie - {SIM}", fontsize=14, fontweight="bold")
     fig.savefig(FIG / naam, dpi=90, bbox_inches="tight")
