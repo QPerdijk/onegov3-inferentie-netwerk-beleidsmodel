@@ -4,6 +4,8 @@ Een prototype van een gedeeld inferentienetwerk voor de overheid. Een ministerie
 
 > **Alles in deze repository is gesimuleerd.** De organisaties, locaties, GPU's, tarieven en vraag zijn fictief. Er is geen koppeling met echte organisaties en er draait geen echt taalmodel. Routing, prioriteit en verrekening zijn regels in `data/` en `config/`, geen beslissingen van een AI.
 
+Waarom we zo begonnen zijn en welke principes we volgen: [docs/STARTPUNT.md](docs/STARTPUNT.md).
+
 Challenge: [govtechnl/onegov3-inferentie-netwerk](https://github.com/govtechnl/onegov3-inferentie-netwerk) (naslagkopie in `docs/challenge/`).
 
 ## Wat zit erin
@@ -18,10 +20,11 @@ Challenge: [govtechnl/onegov3-inferentie-netwerk](https://github.com/govtechnl/o
 | `gateways/` | LiteLLM-configuraties per organisatie (uit de starter-repo) |
 | `docs/challenge/` | Ongewijzigde kopie van de challenge-repo |
 
-De interface heeft vijf pagina's:
+De interface heeft zes pagina's:
 
 - **Netwerk:** de organisaties en locaties, met capaciteit, modellen, tarieven en wie wat mag.
 - **Routeer:** dien een aanvraag in, stel de bezetting in, en zie waar de aanvraag heen gaat en waarom, stap voor stap, met alle kandidaten.
+- **Gateways:** vier echte HTTP-gateways, één per organisatie. Stuur een aanvraag als applicatie en zie de berichtenstroom: status opvragen, doorsturen naar een partner, en een partner die zelf weigert. Met een demo in zes stappen, een demo-klok en een knop om de gepubliceerde status te bevriezen.
 - **Scenario:** speel een dag af, en vergelijk naïeve met gecoördineerde routing.
 - **Verrekening:** wie leverde wat aan wie, netto posities en geldstromen.
 - **Regels:** het actieve beleid en de varianten.

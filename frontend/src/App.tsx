@@ -3,6 +3,7 @@ import { api, type Catalog, type Variant } from "./api";
 import { AppContext, ErrorBox, Loading, SimulatedBadge } from "./ui";
 import Netwerk from "./pages/Netwerk";
 import Routeer from "./pages/Routeer";
+import Gateways from "./pages/Gateways";
 import Scenario from "./pages/Scenario";
 import Verrekening from "./pages/Verrekening";
 import Regels from "./pages/Regels";
@@ -10,6 +11,7 @@ import Regels from "./pages/Regels";
 const PAGES = [
   { id: "netwerk", label: "Netwerk", hint: "Wie heeft welke capaciteit", component: Netwerk },
   { id: "routeer", label: "Routeer", hint: "Waarom gaat een aanvraag ergens heen", component: Routeer },
+  { id: "gateways", label: "Gateways", hint: "De federatie aan het werk", component: Gateways },
   { id: "scenario", label: "Scenario", hint: "Een dag afspelen", component: Scenario },
   { id: "verrekening", label: "Verrekening", hint: "Wie levert, wie betaalt", component: Verrekening },
   { id: "regels", label: "Regels", hint: "Beleid en varianten", component: Regels },

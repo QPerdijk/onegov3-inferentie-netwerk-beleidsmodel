@@ -192,3 +192,60 @@ export const api = {
     ),
   reload: () => call<{ ok: boolean }>("/api/reload", { method: "POST" }),
 };
+
+// --- federated mock gateways ---------------------------------------------------------------------------
+export type SiteStatus = { capacity_s: number; load_s: number; external_load_s: number; utilisation: number | null };
+export type GatewayInfo = {
+  org: string;
+  url: string;
+  status_frozen: boolean;
+  published: Record<string, SiteStatus>;
+  own: Record<string, SiteStatus>;
+  external: Record<string, SiteStatus>;
+};
+export type Call = { from: string; to: string; method: string; path: string; status: number; summary: string };
+export type HistoryItem = {
+  decision_id: string | null;
+  org: string;
+  data_class: string | null;
+  tier: string;
+  task: string;
+  status: number;
+  outcome: string | null;
+  site: string | null;
+  calls: number;
+  clock_s: number;
+};
+export type FederationState = { clock_s: number; gateways: GatewayInfo[]; history: HistoryItem[] };
+export type ChatResult = {
+  org: string;
+  request_headers: Record<string, string>;
+  status: number;
+  response_headers: Record<string, string>;
+  response: Record<string, unknown>;
+  decision: Decision | null;
+  calls: Call[];
+  state: FederationState;
+};
+export type ChatBody = {
+  variant: string;
+  org: string;
+  data_class: string | null;
+  tier: string;
+  task: string;
+  text: string;
+  max_tokens: number;
+  model: string;
+};
+
+const post = <T,>(path: string, body: unknown) => call<T>(path, { method: "POST", body: JSON.stringify(body) });
+export const gatewaysApi = {
+  state: (variant: string) => call<FederationState>(`/api/gateways?variant=${encodeURIComponent(variant)}`),
+  reset: (variant: string) => post<FederationState>(`/api/gateways/reset?variant=${encodeURIComponent(variant)}`, {}),
+  load: (variant: string, org: string, loads: Record<string, number>) =>
+    post<FederationState>("/api/gateways/load", { variant, org, loads }),
+  advance: (variant: string, seconds: number) => post<FederationState>("/api/gateways/advance", { variant, seconds }),
+  freeze: (variant: string, org: string, frozen: boolean) =>
+    post<FederationState>("/api/gateways/freeze", { variant, org, frozen }),
+  chat: (body: ChatBody) => post<ChatResult>("/api/gateways/chat", body),
+};

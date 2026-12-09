@@ -21,6 +21,7 @@ from inferentienet import catalog
 from inferentienet.router import Request, RoutingError, route, snapshots_from_utilisation
 from inferentienet.simulate import DAY_SLOTS, SimResult, run
 
+from . import federation
 from .variants import BASE_ID, VariantError, clear_cache, list_variants, load_variant
 
 SIMULATED = "Gesimuleerd: fictieve organisaties, capaciteit en vraag. Geen echte data of koppelingen."
@@ -56,6 +57,7 @@ def reload() -> dict:
     """Re-read data/ and config/variants/ after editing them."""
     clear_cache()
     _simulate.cache_clear()
+    federation.reset()
     return {"ok": True}
 
 
@@ -183,3 +185,87 @@ def simulate(
     except KeyError as exc:
         raise HTTPException(status_code=404, detail=str(exc)) from exc
     return {"scenario": scenario, "variant": variant, "runs": runs, "simulated": SIMULATED}
+
+
+# --- Federated mock gateways (approach A, Must M1) ------------------------------------------------------
+# Four real HTTP gateways per variant, started on free local ports inside this process. See federation.py.
+
+
+def _federation(variant: str) -> federation.Federation:
+    _, _, world = _variant(variant)
+    return federation.get(variant, world)
+
+
+@app.get("/api/gateways")
+def gateways_state(variant: str = BASE_ID) -> dict:
+    return {**_federation(variant).state(), "simulated": SIMULATED}
+
+
+@app.post("/api/gateways/reset")
+def gateways_reset(variant: str = BASE_ID) -> dict:
+    federation.reset(variant)
+    return gateways_state(variant)
+
+
+class LoadBody(BaseModel):
+    variant: str = BASE_ID
+    org: str
+    loads: dict[str, float]
+
+
+@app.post("/api/gateways/load")
+def gateways_load(body: LoadBody) -> dict:
+    fed = _federation(body.variant)
+    if body.org not in fed.gateways:
+        raise HTTPException(status_code=400, detail=f"unknown organisation {body.org!r}")
+    try:
+        fed.set_load(body.org, body.loads)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    return gateways_state(body.variant)
+
+
+class ClockBody(BaseModel):
+    variant: str = BASE_ID
+    seconds: float = Field(60, ge=0, le=86400)
+
+
+@app.post("/api/gateways/advance")
+def gateways_advance(body: ClockBody) -> dict:
+    _federation(body.variant).advance(body.seconds)
+    return gateways_state(body.variant)
+
+
+class FreezeBody(BaseModel):
+    variant: str = BASE_ID
+    org: str
+    frozen: bool
+
+
+@app.post("/api/gateways/freeze")
+def gateways_freeze(body: FreezeBody) -> dict:
+    fed = _federation(body.variant)
+    if body.org not in fed.gateways:
+        raise HTTPException(status_code=400, detail=f"unknown organisation {body.org!r}")
+    fed.freeze(body.org, body.frozen)
+    return gateways_state(body.variant)
+
+
+class ChatBody(BaseModel):
+    variant: str = BASE_ID
+    org: str
+    data_class: str | None = Field(None, description="leave empty to see the gateway refuse (fail closed)")
+    tier: str = "interactief"
+    task: str = "chat"
+    text: str = Field("Vat dit dossier samen. " * 200, max_length=200_000)
+    max_tokens: int = Field(400, ge=1, le=100_000)
+    model: str = "auto"
+
+
+@app.post("/api/gateways/chat")
+def gateways_chat(body: ChatBody) -> dict:
+    fed = _federation(body.variant)
+    if body.org not in fed.gateways:
+        raise HTTPException(status_code=400, detail=f"unknown organisation {body.org!r}")
+    result = fed.chat(body.org, body.data_class or None, body.tier, body.task, body.text, body.max_tokens, body.model)
+    return {**result, "state": fed.state(), "simulated": SIMULATED}

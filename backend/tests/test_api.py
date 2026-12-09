@@ -69,3 +69,54 @@ def test_simulate_compare_returns_both_runs_with_timeseries():
 
 def test_unknown_scenario_gives_404():
     assert client.get("/api/simulate", params={"scenario": "bestaat-niet"}).status_code == 404
+
+
+# --- federated gateways ------------------------------------------------------------------------------------
+
+
+def _chat(**kw):
+    body = {"variant": "basis", "org": "gemeenten", "data_class": "vertrouwelijk", **kw}
+    return client.post("/api/gateways/chat", json=body).json()
+
+
+def test_gateways_start_with_four_organisations():
+    client.post("/api/gateways/reset")
+    state = client.get("/api/gateways").json()
+    assert {g["org"] for g in state["gateways"]} == {"ministerie", "uitvoering", "provincie", "gemeenten"}
+
+
+def test_request_without_data_class_is_refused():
+    client.post("/api/gateways/reset")
+    result = _chat(data_class=None)
+    assert result["status"] == 400
+
+
+def test_municipality_request_goes_to_another_member_over_http():
+    client.post("/api/gateways/reset")
+    result = _chat()
+    assert result["status"] == 200
+    assert result["response_headers"]["X-Route-Outcome"] == "federatie"
+    paths = [(c["from"], c["to"], c["path"]) for c in result["calls"]]
+    assert any(p[0] == "gemeenten" and p[2] == "/federation/v1/chat/completions" for p in paths)
+    assert any(p[2] == "/federation/v1/status" for p in paths)
+
+
+def test_receiver_refuses_when_its_published_status_was_stale():
+    client.post("/api/gateways/reset")
+    # The executive agency publishes a quiet status, then gets busy without publishing it.
+    client.post("/api/gateways/freeze", json={"org": "uitvoering", "frozen": True})
+    client.post("/api/gateways/load", json={"org": "uitvoering", "loads": {"uvo-rc1": 0.95}})
+    # Interactive analysis needs a large model, which only the agency hosts within government.
+    # (Critical work would be accepted anyway: the 10% solidarity reserve.)
+    result = _chat(org="provincie", tier="interactief", task="analyse")
+    refusals = [c for c in result["calls"] if c["path"] == "/federation/v1/chat/completions" and c["status"] == 429]
+    assert refusals and refusals[0]["to"] == "uitvoering", result["calls"]
+    assert "receiving protection" in refusals[0]["summary"]
+
+
+def test_bijzonder_stays_home_through_the_gateways():
+    client.post("/api/gateways/reset")
+    client.post("/api/gateways/load", json={"org": "uitvoering", "loads": {"uvo-rc1": 3.0}})
+    result = _chat(org="uitvoering", data_class="bijzonder", task="classificeren")
+    assert not any(c["path"].startswith("/federation/v1/chat") for c in result["calls"])
+    assert result["response_headers"].get("X-Route-Site") in ("uvo-rc1", "")
