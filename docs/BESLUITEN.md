@@ -12,18 +12,22 @@ Overzicht per criterium van de challenge: [TERUGKOPPELING_CHALLENGE.md](TERUGKOP
 
 ---
 
-## B1. Drie modellen in één repository: welk model beantwoordt welke vraag
+## B1. Opbouw van het prototype: drie delen met elk een eigen rol
 
-**Hoe de drie modellen samenhangen.** Elk model beantwoordt een eigen vraag. Het ABM (`abm/`) rekent
-een heel jaar per uur door en voedt de hoofdpagina's van de interface. Het beleidsmodel (`beleidsmodel/`)
-vergelijkt spelregels over een week en levert de kerncijfers in de documenten. De startermotor (`engine/`)
-routeert per verzoek met uitleg en draait de HTTP-gateways.
+**Hoe de drie modellen samenhangen.** Het prototype heeft drie delen met elk een eigen rol:
+
+1. **Beleidsmodel** (`beleidsmodel/`), het hoofdmodel: hiermee zijn de hefbomen onderzocht, en alle
+   conclusies en presentatiecijfers komen eruit.
+2. **Routeringsdemo** (`engine/` en de gateways, gebaseerd op de starter): laat live zien hoe een verzoek
+   intern of extern wordt gerouteerd, met uitleg per beslissing (M1, M2, S1).
+3. **Jaarverkenning** (`abm/`): een verkennend jaarmodel dat de interfacepagina's voedt en laat zien wat
+   delen over een jaar oplevert. De conclusies steunen op het beleidsmodel.
 
 | Model | Vraag die het beantwoordt | Tijdstap en periode | Wordt gebruikt voor |
 |---|---|---|---|
-| `abm/` (Mesa) | Wat levert capaciteit delen op, en wat kost het, over een heel kalenderjaar? | Uur, een jaar | Interfacepagina's Dashboard (startpagina), Routering, Organisaties en Berekeningen (via `backend/app/abm_runs.py`). |
-| `beleidsmodel/` (Mesa + EMA Workbench) | Welke spelregels (headroom, batchvenster, groottebeleid) verlagen de piek zonder dat chat of kritiek werk trager wordt? | Kwartier, een week (optioneel een maand) | Alle cijfers in TERUGKOPPELING_CHALLENGE.md, OVERZICHT_RESULTATEN.md en het dashboard in `beleidsmodel/dashboard/`. Onderbouwing van de spelregels (M4, kernvraag 5). |
-| `engine/` (starter, met reparaties) | Werkt de routering per verzoek tussen echte HTTP-gateways, en is elke beslissing uitlegbaar? | Per verzoek, een dag per kwartier | Interfacepagina's Live gateways en Jaarmodel; verrekening en markt (`settlement.py`, `market.py`). Bewijs voor M1, M2 en S1. |
+| Beleidsmodel `beleidsmodel/` (Mesa + EMA Workbench), hoofdmodel | Welke spelregels (headroom, batchvenster, groottebeleid) verlagen de piek zonder dat chat of kritiek werk trager wordt? | Kwartier, een week (optioneel een maand) | Alle cijfers in TERUGKOPPELING_CHALLENGE.md, OVERZICHT_RESULTATEN.md en het dashboard in `beleidsmodel/dashboard/`. Onderbouwing van de spelregels (M4, kernvraag 5). |
+| Routeringsdemo `engine/` + gateways (starter, met reparaties) | Werkt de routering per verzoek tussen echte HTTP-gateways, en is elke beslissing uitlegbaar? | Per verzoek, een dag per kwartier | Interfacepagina's Live gateways en Jaarmodel; verrekening en markt (`settlement.py`, `market.py`). Bewijs voor M1, M2 en S1. |
+| Jaarverkenning `abm/` (Mesa) | Wat levert capaciteit delen op, en wat kost het, over een heel kalenderjaar? | Uur, een jaar | Interfacepagina's Dashboard (startpagina), Routering, Organisaties en Berekeningen (via `backend/app/abm_runs.py`). |
 
 Het beleidsmodel neemt aanbieders, capaciteit en tarieven over uit `abm/aanbieders.csv`, zodat beide
 modellen hetzelfde netwerk beschrijven.

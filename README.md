@@ -4,11 +4,21 @@ Een prototype van een gedeeld inferentienetwerk voor de overheid. Een ministerie
 
 > **Alles in deze repository is gesimuleerd.** De organisaties, locaties, GPU's, tarieven en vraag zijn fictief. Er is geen koppeling met echte organisaties en er draait geen echt taalmodel. Routing, prioriteit en verrekening zijn regels in `data/` en `config/`, geen beslissingen van een AI.
 
+## Opbouw van het prototype
+
+Het prototype bestaat uit drie delen, elk met een eigen rol:
+
+1. **Beleidsmodel** (`beleidsmodel/`): het hoofdmodel. Hiermee hebben we de hefbomen onderzocht (headroom, batchvenster, groottebeleid) over vier scenario's, met de EMA Workbench voor robuustheid. Alle conclusies en presentatiecijfers komen hieruit. Eigen dashboard: `beleidsmodel/dashboard/`.
+2. **Routeringsdemo** (`engine/` en `gateways/`, gebaseerd op de starter-repo): laat live zien hoe een verzoek via vier echte HTTP-gateways intern of extern wordt gerouteerd, met uitleg per beslissing (Must 1 en 2). In de interface: Live gateways en Jaarmodel.
+3. **Jaarverkenning** (`abm/`): een verkennend jaarmodel per uur dat de interfacepagina's Dashboard, Routering, Organisaties en Berekeningen voedt. Het laat zien wat delen over een heel jaar oplevert en kost.
+
+Hoe de drie samenhangen en welke regels het voorstel volgt: [docs/BESLUITEN.md, B1 en B11](docs/BESLUITEN.md#b1-opbouw-van-het-prototype-drie-delen-met-elk-een-eigen-rol).
+
 Waarom we zo begonnen zijn en welke principes we volgen: [docs/STARTPUNT.md](docs/STARTPUNT.md).
 
 **Kern van het voorstel.** De capaciteit is er, maar op het verkeerde moment: in een gesimuleerde gewone week is de benutting over 24 uur 48% en in kantooruren 94%. Spelregels voor delen (headroom en een batchvenster) halen de piek eraf zonder dat chat trager wordt. Zie [docs/BESLUITEN.md, B12](docs/BESLUITEN.md#b12-wat-de-metrics-wel-en-niet-laten-zien).
 
-**Keuzes en onderbouwing:** [docs/BESLUITEN.md](docs/BESLUITEN.md) zet per keuze op een rij wat we kozen, welk alternatief er was en waar het bewijs staat, ook waar we afwijken van de starter of de brief. Er staan drie modellen in deze repo (`engine/`, `beleidsmodel/`, `abm/`); welk model welke vraag beantwoordt staat in [BESLUITEN.md, B1](docs/BESLUITEN.md#b1-drie-modellen-in-één-repository-welk-model-beantwoordt-welke-vraag). Per criterium van de challenge: [docs/TERUGKOPPELING_CHALLENGE.md](docs/TERUGKOPPELING_CHALLENGE.md).
+**Keuzes en onderbouwing:** [docs/BESLUITEN.md](docs/BESLUITEN.md) zet per keuze op een rij wat we kozen, welk alternatief er was en waar het bewijs staat, ook waar we afwijken van de starter of de brief. Per criterium van de challenge: [docs/TERUGKOPPELING_CHALLENGE.md](docs/TERUGKOPPELING_CHALLENGE.md).
 
 Challenge: [govtechnl/onegov3-inferentie-netwerk](https://github.com/govtechnl/onegov3-inferentie-netwerk) (naslagkopie in `docs/challenge/`).
 
@@ -63,7 +73,7 @@ De interface heeft twee groepen pagina's, in een donker dashboard-ontwerp. Elke 
 - **Live gateways:** vier echte HTTP-gateways, één per organisatie. Stuur een aanvraag als applicatie en zie de berichtenstroom: status opvragen, doorsturen naar een partner, en een partner die zelf weigert.
 - **Jaarmodel:** een heel jaar (2027) met groei, weekenden, vakanties en pieken rond wettelijke termijnen, en de batchplanning. Aannames in `config/jaar.yaml`, uitleg in [docs/JAARMODEL.md](docs/JAARMODEL.md).
 
-De cijfers in de documenten komen uit het beleidsmodel (`beleidsmodel/`), met een eigen dashboard in `beleidsmodel/dashboard/`. Welk model welke vraag beantwoordt: [docs/BESLUITEN.md, B1](docs/BESLUITEN.md#b1-drie-modellen-in-één-repository-welk-model-beantwoordt-welke-vraag).
+De cijfers in de documenten komen uit het beleidsmodel (`beleidsmodel/`), met een eigen dashboard in `beleidsmodel/dashboard/`. Welk model welke vraag beantwoordt: [docs/BESLUITEN.md, B1](docs/BESLUITEN.md#b1-opbouw-van-het-prototype-drie-delen-met-elk-een-eigen-rol).
 
 Op de pagina's van de werkende demo kies je rechtsboven een beleidsvariant van de starter.
 
