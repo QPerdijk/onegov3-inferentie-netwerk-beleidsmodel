@@ -125,8 +125,8 @@ Houd je aan de challenge-regels:
 
 ## Nog te doen voor de inzending
 
-- [ ] Aanpak en keuzes beschrijven (aanpak A/B, coördinatie, verrekening)
-- [ ] Juridisch en bestuurlijk voertuig, en een governance-schets
+- [~] Aanpak en keuzes beschrijven (aanpak A/B, coördinatie, verrekening): aanzet in [docs/AANPAK.md](docs/AANPAK.md)
+- [~] Juridisch en bestuurlijk voertuig, en een governance-schets: aanzet in [docs/BESTUUR.md](docs/BESTUUR.md) (niet juridisch getoetst)
 - [ ] Repository openbaar maken
 - [ ] Pitchdeck (max. 10 slides) en inzending op Alkemio vóór do 10 december 14:00
 
