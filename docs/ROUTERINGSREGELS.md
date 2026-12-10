@@ -44,6 +44,8 @@ Extern (stap 3 en 4) alleen voor **openbare** data, en batch alleen als de deadl
 
 ## 2. Waar data heen mag (harde grens)
 
+Wat onder elke dataklasse valt en welke juridische term erbij hoort: [DATACLASSIFICATIE.md](DATACLASSIFICATIE.md).
+
 | Dataklasse | Eigen organisatie | Andere overheid | onderzoek-ai | eu-cloud |
 |---|---|---|---|---|
 | `bijzonder` | ✅ | ❌ | ❌ | ❌ |

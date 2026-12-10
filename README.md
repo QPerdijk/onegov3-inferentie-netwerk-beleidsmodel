@@ -128,6 +128,7 @@ Houd je aan de challenge-regels:
 - [~] Aanpak en keuzes beschrijven (aanpak A/B, coördinatie, verrekening): aanzet in [docs/AANPAK.md](docs/AANPAK.md)
 - [~] Juridisch en bestuurlijk voertuig, en een governance-schets: aanzet in [docs/BESTUUR.md](docs/BESTUUR.md) (niet juridisch getoetst)
 - [x] Routeringsregels op een rij: [docs/ROUTERINGSREGELS.md](docs/ROUTERINGSREGELS.md)
+- [x] Dataklassen en juridische termen: [docs/DATACLASSIFICATIE.md](docs/DATACLASSIFICATIE.md)
 - [ ] Repository openbaar maken
 - [ ] Pitchdeck (max. 10 slides) en inzending op Alkemio vóór do 10 december 14:00
 
