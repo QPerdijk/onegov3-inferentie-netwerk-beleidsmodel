@@ -747,13 +747,30 @@ def fig_geen_delen_kpi(metr, geen_metr, horizon, naam):
     save(fig, naam, dpi=90)
 
 
+# (sleutel, label, eenheid, decimalen, richting: +1 hoger is beter, drempel voor "gelijk")
+DRIE_KPI = [("p95_belasting_pct", "P95-belasting", "%", 0, -1, 0.5),
+            ("kwartieren_zonder_headroom_pct", "Kwartieren >90% vol", "%", 0, -1, 0.5),
+            ("interactief_binnen_10s_pct", "Chat <10 s", "%", 1, +1, 0.5),
+            ("chat_gemeenten_binnen_10s_pct", "Chat gemeenten <10 s", "%", 1, +1, 0.5),
+            ("kritiek_binnen_5s_pct", "Kritiek <5 s", "%", 1, +1, 0.5),
+            ("gemiste_batch_deadlines", "Gemiste deadlines", "", 0, -1, 0),
+            ("aandeel_extern_tokens_pct", "Tokens extern", "%", 1, -1, 0.1),
+            ("kosten_totaal_eur", "Kosten", "EUR", 0, -1, 25)]
+
+
 def fig_drie_varianten(sn, m_geen, m_nul, m_best, horizon, naam):
     """Eén scenario, drie varianten onder elkaar: geen delen, delen zonder regels, delen met regels."""
     varianten = [("1. Geen delen (ieder voor zich)", m_geen),
                  ("2. Delen zonder regels (nulmeting)", m_nul),
                  (f"3. Delen met regels (beste: {m_best.beleid.kort})", m_best)]
-    fig, axes = plt.subplots(3, 1, figsize=(16, 11), sharex=True, sharey=True)
-    for ax, (titel, m) in zip(axes, varianten):
+    fig, grid = plt.subplots(3, 2, figsize=(18, 11), gridspec_kw={"width_ratios": [3.2, 1.25]})
+    axes = grid[:, 0]
+    for ax in axes[1:]:
+        ax.sharex(axes[0])
+        ax.sharey(axes[0])
+    ref = m_geen.metrics()
+    for ax, tax, (titel, m) in zip(axes, grid[:, 1], varianten):
+        tax.axis("off")
         lagen, t = [], None
         for o in ORGANISATIES:
             t, y = uur(m.ts, f"gebruik_{o}_pct")
@@ -767,18 +784,36 @@ def fig_drie_varianten(sn, m_geen, m_nul, m_best, horizon, naam):
             o, van, tot = m.scen.uitval
             ax.axvspan(m.start + dt.timedelta(days=van), m.start + dt.timedelta(days=tot), color="#000", alpha=0.06)
             ax.text(m.start + dt.timedelta(days=van + 0.05), 1, f"uitval {o}", fontsize=8, color="#444")
-        x = m.metrics()
-        regels = [("P95-belasting", f"{x['p95_belasting_pct']:.0f}%"),
-                  ("Kwartieren >90%", f"{x['kwartieren_zonder_headroom_pct']:.0f}%"),
-                  ("Chat <10 s", f"{x['interactief_binnen_10s_pct']:.1f}%"),
-                  ("Chat gemeenten", f"{x['chat_gemeenten_binnen_10s_pct']:.1f}%"),
-                  ("Kritiek <5 s", f"{x['kritiek_binnen_5s_pct']:.1f}%"),
-                  ("Gemiste deadlines", f"{x['gemiste_batch_deadlines']}"),
-                  ("Tokens extern", f"{x['aandeel_extern_tokens_pct']:.1f}%"),
-                  ("Kosten", f"EUR {x['kosten_totaal_eur']:,.0f}".replace(",", "."))]
-        ax.text(1.01, 0.5, "\n".join(f"{k:<18}{v:>10}" for k, v in regels),
-                transform=ax.transAxes, va="center", fontsize=9, family="monospace",
-                bbox=dict(boxstyle="round", fc="#f7f7f7", ec="#ccc"))
+        x, x0 = m.metrics(), ref
+        cel, kleur = [], []
+        for k, lab, eenh, d, richting, eps in DRIE_KPI:
+            v = x[k]
+            waarde = (f"EUR {v:,.0f}".replace(",", ".") if eenh == "EUR" else f"{v:.{d}f}{eenh}").replace(".", ",", 1 if eenh != "EUR" else 0)
+            if m is m_geen:
+                cel.append([lab, waarde, "referentie"])
+                kleur.append(["#ffffff", "#ffffff", "#f2f2f2"])
+                continue
+            diff = v - x0[k]
+            beter = diff * richting > eps
+            slechter = diff * richting < -eps
+            teken = "+" if diff > 0 else ("−" if diff < 0 else "±")
+            dtxt = (f"{teken}EUR {abs(diff):,.0f}".replace(",", ".") if eenh == "EUR"
+                    else f"{teken}{abs(diff):.{d}f}".replace(".", ",") + (" pp" if eenh == "%" else ""))
+            c = "#c7e9c0" if beter else ("#fcbba1" if slechter else "#f2f2f2")
+            cel.append([lab, waarde, dtxt if (beter or slechter) else "gelijk"])
+            kleur.append(["#ffffff", c, c])
+        tab = tax.table(cellText=cel, cellColours=kleur, colLabels=["", "waarde", "t.o.v. geen delen"],
+                       colWidths=[0.44, 0.26, 0.30], bbox=[0.0, 0.0, 1.0, 1.0], cellLoc="right")
+        tab.auto_set_font_size(False)
+        tab.set_fontsize(8.5)
+        for (r, c), cell in tab.get_celld().items():
+            cell.set_edgecolor("#dddddd")
+            cell.PAD = 0.04
+            if c == 0:
+                cell._loc = "left"
+                cell.get_text().set_horizontalalignment("left")
+            if r == 0:
+                cell.set_text_props(fontweight="bold", color="#555555")
         ax.set_title(titel, loc="left", fontsize=12, fontweight="bold")
         ax.set_ylabel("referentie-GPU's in gebruik")
         as_tijd(ax, horizon)
@@ -786,7 +821,11 @@ def fig_drie_varianten(sn, m_geen, m_nul, m_best, horizon, naam):
     fig.suptitle(f"{sn}: opgeteld GPU-gebruik per organisatie (uurgemiddelde) - "
                  f"{'week' if horizon == 7 else 'maand'} - {SIM}", fontsize=13)
     fig.autofmt_xdate()
-    fig.tight_layout(rect=(0, 0, 0.84, 0.97))
+    fig.text(0.99, 0.01, "Groen = beter dan geen delen, rood = slechter, grijs = gelijk. pp = procentpunt.",
+             ha="right", fontsize=9, color="#555555")
+    for ax in axes[:-1]:
+        ax.tick_params(labelbottom=False)
+    fig.tight_layout(rect=(0, 0.02, 1, 0.97))
     fig.savefig(FIG / naam, dpi=100)
     plt.close(fig)
 
