@@ -20,7 +20,7 @@ In een gewone week brengt een combinatie van headroom en "klein eerst" de P95-be
 | S2 aangifte | Chat bij de uitvoeringsorganisatie ×1,5 op werkdagen 08:00–20:00. |
 | S3 druk | Alle vraag ×2. |
 
-De grafieken hieronder zijn dezelfde als in het [dashboard](https://claude.ai/artifact/TW8dyKJYS1dxizYT34diFw), waar je ook per scenario kunt kiezen. De data komt uit `dashboard_data.py` (`dashboard/tijd.json` en `dashboard/kpi.json`).
+De grafieken hieronder zijn dezelfde als in het dashboard (`dashboard/index.html` in deze map), waar je ook per scenario kunt kiezen. De data komt uit `dashboard_data.py` (`dashboard/tijd.json` en `dashboard/kpi.json`).
 
 ## Hefbomen en metrics
 
@@ -53,7 +53,7 @@ In drie van de vier scenario's haalt de beste combinatie het doel: lagere piek, 
 
 | Scenario | Beste combinatie | P95-belasting [%] | Kwartieren >90% [%] | Chat <10 s [%] | Chat gemeenten <10 s [%] | Kritiek <5 s [%] | Gemiste deadlines | Tokens extern [%] | Kosten [€] |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| S0 nulmeting | headroom 30%, klein eerst | 100 → 76 | 36 → 1 | 96 → 100 | 81 → 100 | 99 → 99 | 0 → 0 | 0 → 0 | 2.182 → 2.193 |
+| S0 nulmeting | headroom 30%, klein eerst | 100 → 76 | 36 → 1 | 96 → 100 | 81 → 99,8 | 99 → 99 | 0 → 0 | 0 → 0 | 2.182 → 2.193 |
 | S1 uitval ministerie | headroom 10%, klein eerst | 100 → 90 | 42 → 6 | 95 → 99 | 78 → 98 | 98 → 98 | 0 → 0 | 0 → 0 | 2.152 → 2.159 |
 | S2 aangifte | headroom 20% | 100 → 94 | 44 → 9 | 94 → 94 | 76 → 98 | 97 → 97 | 0 → 0 | 0 → 0 | 2.472 → 2.470 |
 | S3 druk | batchvenster, klein eerst | 100 → 100 | 86 → 42 | 62 → 66 | 58 → 61 | 93 → 93 | 8 → 3 | 2 → 2 | 4.516 → 4.005 |
@@ -87,7 +87,7 @@ Geen enkele combinatie wint overal. Headroom 10% met batchvenster en klein eerst
 ## Wat opvalt
 
 1. **De piek komt door batches die overdag draaien.** Headroom of het batchvenster haalt de P95-belasting in een gewone week van 100% naar 76%. Het aandeel kwartieren waarin een organisatie vol zit daalt van 36% naar 1%.
-2. **Headroom helpt vooral wie van anderen afhankelijk is.** Gemeenten draaien hun chat altijd bij een ander. Met headroom stijgt hun chat binnen 10 seconden van 81% naar 100%.
+2. **Headroom helpt vooral wie van anderen afhankelijk is.** Gemeenten draaien hun chat altijd bij een ander. Met headroom stijgt hun chat binnen 10 seconden van 81% naar 99,8%.
 3. **Bij overbelasting draait het effect om.** Bij vraag ×2 maakt headroom de chat slechter, omdat organisaties dan minder van elkaars werk opvangen. Daar is het batchvenster de beste hefboom, en het halveert de gemiste deadlines (8 → 3).
 4. **De uitvoeringsorganisatie draagt het netwerk.** Zij heeft 15 van de 27 referentie-GPU's en vangt bij uitval van het ministerie het meeste op. In de aangifteperiode zit zij in 25% van de kwartieren boven 90%, ook met de beste combinatie.
 5. **Het groottebeleid doet weinig.** Chat wordt meestal binnen zijn eigen kwartier verwerkt, dus er valt weinig te herordenen.

@@ -4,7 +4,21 @@ Een prototype van een gedeeld inferentienetwerk voor de overheid. Een ministerie
 
 > **Alles in deze repository is gesimuleerd.** De organisaties, locaties, GPU's, tarieven en vraag zijn fictief. Er is geen koppeling met echte organisaties en er draait geen echt taalmodel. Routing, prioriteit en verrekening zijn regels in `data/` en `config/`, geen beslissingen van een AI.
 
+## Opbouw van het prototype
+
+Het prototype bestaat uit drie delen, elk met een eigen rol:
+
+1. **Beleidsmodel** (`beleidsmodel/`): het hoofdmodel. Hiermee hebben we de hefbomen onderzocht (headroom, batchvenster, groottebeleid) over vier scenario's, met de EMA Workbench voor robuustheid. Alle conclusies en presentatiecijfers komen hieruit. Eigen dashboard: `beleidsmodel/dashboard/`.
+2. **Routeringsdemo** (`engine/` en `gateways/`, gebaseerd op de starter-repo): laat live zien hoe een verzoek via vier echte HTTP-gateways intern of extern wordt gerouteerd, met uitleg per beslissing (Must 1 en 2). In de interface: Live gateways en Jaarmodel.
+3. **Jaarverkenning** (`abm/`): een verkennend jaarmodel per uur dat de interfacepagina's Dashboard, Routering, Organisaties en Berekeningen voedt. Het laat zien wat delen over een heel jaar oplevert en kost.
+
+Hoe de drie samenhangen en welke regels het voorstel volgt: [docs/BESLUITEN.md, B1 en B11](docs/BESLUITEN.md#b1-opbouw-van-het-prototype-drie-delen-met-elk-een-eigen-rol).
+
 Waarom we zo begonnen zijn en welke principes we volgen: [docs/STARTPUNT.md](docs/STARTPUNT.md).
+
+**Kern van het voorstel.** De capaciteit is er, maar op het verkeerde moment: in een gesimuleerde gewone week is de benutting over 24 uur 48% en in kantooruren 94%. Spelregels voor delen (headroom en een batchvenster) halen de piek eraf zonder dat chat trager wordt. Zie [docs/BESLUITEN.md, B12](docs/BESLUITEN.md#b12-wat-de-metrics-wel-en-niet-laten-zien).
+
+**Keuzes en onderbouwing:** [docs/BESLUITEN.md](docs/BESLUITEN.md) zet per keuze op een rij wat we kozen, welk alternatief er was en waar het bewijs staat, ook waar we afwijken van de starter of de brief. Per criterium van de challenge: [docs/TERUGKOPPELING_CHALLENGE.md](docs/TERUGKOPPELING_CHALLENGE.md).
 
 Challenge: [govtechnl/onegov3-inferentie-netwerk](https://github.com/govtechnl/onegov3-inferentie-netwerk) (naslagkopie in `docs/challenge/`).
 
@@ -12,6 +26,7 @@ Challenge: [govtechnl/onegov3-inferentie-netwerk](https://github.com/govtechnl/o
 
 | Map | Wat |
 |---|---|
+| `beleidsmodel/` | Beleidsmodel (Mesa + EMA Workbench): welke spelregels verlagen de piek zonder dat chat trager wordt. Bron van alle cijfers in de documenten; dashboard in `beleidsmodel/dashboard/`. Zie [beleidsmodel/README.md](beleidsmodel/README.md). |
 | `abm/` | Zelfstandig Mesa-ABM: drie Python-bestanden, README en twee CSV's. Vier overheidsrollen plus onderzoek en commercieel; uurstappen, GPU-seconden en kostendeling. Zie [abm/README.md](abm/README.md). |
 | `engine/` | De rekenmotor: router, dagsimulator, verrekening, marktmechanisme en mock-gateways (overgenomen uit de starter-repo, met twee reparaties in de gateways en optionele uitbreidingen voor het jaarmodel en de batchplanning: zie [docs/wijzigingen-starter.md](docs/wijzigingen-starter.md)) |
 | `data/` | Het netwerk (`network.yaml`), de regels (`policy.yaml`), scenario's en de vraag per kwartier |
@@ -39,23 +54,29 @@ zonder de rest van de repo. Standaard gaat uitvoer onder `abm/results/`.
 De tijdstap blijft één uur; werk wordt intern in GPU-seconden berekend. Overheid en onderzoek delen
 kosten zonder marge. Commercieel heeft een afzonderlijk fictief factuurtarief, zonder netwerkopslag.
 Schema 3 van de uitvoer gebruikt expliciete secondevelden; de CLI gebruikt nu `--data-dir`.
-Dit is een zelfstandige CLI-versie; de bestaande interface gebruikt nog de eerdere motor.
+Dezelfde motor voedt de pagina's Dashboard, Routering, Organisaties en Berekeningen van de interface.
 Uitleg, bronnen en appkoppeling: [abm/README.md](abm/README.md).
 
-## Bestaande interface
+## Interface
 
-De interface heeft acht pagina's, in een donker dashboard-ontwerp:
+De interface heeft twee groepen pagina's, in een donker dashboard-ontwerp. Elke pagina draagt het label "Gesimuleerd".
 
-- **Overzicht** (startpagina): één gesimuleerde dag in drie vragen: hoe druk was elke locatie, waar ging het werk van elke organisatie heen, en wie moet wie betalen.
-- **Netwerk:** de organisaties en locaties, met capaciteit, modellen, tarieven en wie wat mag.
-- **Routeer:** dien een aanvraag in, stel de bezetting in, en zie waar de aanvraag heen gaat en waarom, stap voor stap, met alle kandidaten.
-- **Gateways:** vier echte HTTP-gateways, één per organisatie. Stuur een aanvraag als applicatie en zie de berichtenstroom: status opvragen, doorsturen naar een partner, en een partner die zelf weigert. Met een demo in zes stappen, een demo-klok en een knop om de gepubliceerde status te bevriezen.
-- **Scenario:** speel een dag af, en vergelijk naïeve met gecoördineerde routing.
-- **Verrekening:** wie leverde wat aan wie, netto posities en geldstromen.
-- **Jaar:** een heel jaar (2027), met groei, weekenden, vakanties en pieken rond wettelijke termijnen, zoals de aangifte inkomstenbelasting en de btw per kwartaal. De aannames staan in `config/jaar.yaml`, de uitleg in [docs/JAARMODEL.md](docs/JAARMODEL.md). Kies je een andere variant, dan zie je ook wat die over het jaar verandert ten opzichte van het basisbeleid.
-- **Regels:** het actieve beleid en de varianten.
+**Model** (rekent met het ABM in `abm/`, een heel jaar per uur):
 
-Rechtsboven kies je een beleidsvariant. Die geldt dan voor alle pagina's.
+- **Dashboard** (startpagina): alles in één oogopslag.
+- **Routering:** waar gaat een verzoek heen, en waarom.
+- **Organisaties:** wie heeft wat, en onder welke voorwaarden.
+- **Berekeningen:** een nieuwe berekening starten of een eerdere kiezen.
+
+**Werkende demo** (rekent met de startermotor in `engine/`):
+
+- **Live gateways:** vier echte HTTP-gateways, één per organisatie. Stuur een aanvraag als applicatie en zie de berichtenstroom: status opvragen, doorsturen naar een partner, en een partner die zelf weigert.
+- **Jaarmodel:** een heel jaar (2027) met groei, weekenden, vakanties en pieken rond wettelijke termijnen, en de batchplanning. Aannames in `config/jaar.yaml`, uitleg in [docs/JAARMODEL.md](docs/JAARMODEL.md).
+
+De cijfers in de documenten komen uit het beleidsmodel (`beleidsmodel/`), met een eigen dashboard in `beleidsmodel/dashboard/`. Welk model welke vraag beantwoordt: [docs/BESLUITEN.md, B1](docs/BESLUITEN.md#b1-opbouw-van-het-prototype-drie-delen-met-elk-een-eigen-rol).
+
+Op de pagina's van de werkende demo kies je rechtsboven een beleidsvariant van de starter.
+
 
 ## Installeren
 
@@ -130,6 +151,7 @@ Houd je aan de challenge-regels:
 - [x] Routeringsregels op een rij: [docs/ROUTERINGSREGELS.md](docs/ROUTERINGSREGELS.md)
 - [x] Dataklassen en juridische termen: [docs/DATACLASSIFICATIE.md](docs/DATACLASSIFICATIE.md)
 - [x] Aannames en aanpak van het beleidsmodel, met bron per aanname: [docs/AANNAMES.md](docs/AANNAMES.md)
+- [x] Keuzelogboek met onderbouwing per keuze: [docs/BESLUITEN.md](docs/BESLUITEN.md)
 - [x] Terugkoppeling op de challenge, vraag voor vraag: [docs/TERUGKOPPELING_CHALLENGE.md](docs/TERUGKOPPELING_CHALLENGE.md)
 - [ ] Repository openbaar maken
 - [ ] Pitchdeck (max. 10 slides) en inzending op Alkemio vóór do 10 december 14:00

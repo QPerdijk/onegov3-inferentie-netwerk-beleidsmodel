@@ -15,7 +15,7 @@ beneden door en geeft per vraag of eis ons antwoord, de onderbouwing uit het mod
 
 | Scenario | Wat er gebeurt | P95-belasting | Kwartieren >90% vol | Chat <10 s | Chat gemeenten <10 s | Gemiste deadlines | Tokens extern |
 |---|---|---|---|---|---|---|---|
-| S0 gewone week | — | 100 → **76%** | 36 → **1%** | 96 → **100%** | 81 → **100%** | 0 → 0 | 0 → 0% |
+| S0 gewone week | — | 100 → **76%** | 36 → **1%** | 96 → **100%** | 81 → **99,8%** | 0 → 0 | 0 → 0% |
 | S1 uitval ministerie | GPU's ministerie di–do weg | 100 → **90%** | 42 → **6%** | 95 → **99%** | 78 → **98%** | 0 → 0 | 0 → 0% |
 | S2 aangifte | chat uitvoering ×1,5 overdag | 100 → **94%** | 44 → **9%** | 94 → 94% | 76 → **98%** | 0 → 0 | 0 → 0% |
 | S3 druk | alle vraag ×2 | 100 → 100% | 86 → **42%** | 62 → 66% | 58 → 61% | 8 → **3** | 2 → 2% |
@@ -28,7 +28,7 @@ model ook **zonder samenwerking** (ieder voor zich):
 
 | Scenario | Chat <10 s: geen delen / nulmeting / beste | Chat gemeenten | Kritiek <5 s | Gemiste deadlines | Kwartieren >90% vol |
 |---|---|---|---|---|---|
-| S0 gewone week | 96 / 96 / **100%** | 79 / 81 / **100%** | 97 / 99 / 99% | 1 / 0 / 0 | 28 / 36 / **1%** |
+| S0 gewone week | 96 / 96 / **100%** | 79 / 81 / **99,8%** | 97 / 99 / 99% | 1 / 0 / 0 | 28 / 36 / **1%** |
 | S1 uitval ministerie | **84** / 95 / 99% | 79 / 78 / **98%** | **88** / 98 / 98% | **5** / 0 / 0 | 31 / 42 / **6%** |
 | S2 aangifte | **85** / 94 / 94% | 79 / 76 / **98%** | 97 / 97 / 97% | 1 / 0 / 0 | 31 / 44 / **9%** |
 | S3 druk | 64 / 62 / 66% | 58 / 58 / 61% | 95 / 93 / 93% | 5 / 8 / 3 | 69 / 86 / 42% |
@@ -40,7 +40,7 @@ uitval en pieken op. Met spelregels is het netwerk in elk scenario beter dan ied
 
 Meer in
 [`beleidsmodel/OVERZICHT_RESULTATEN.md`](../beleidsmodel/OVERZICHT_RESULTATEN.md) en het
-[dashboard](https://claude.ai/artifact/TW8dyKJYS1dxizYT34diFw).
+dashboard (`beleidsmodel/dashboard/index.html`).
 
 ---
 
@@ -98,7 +98,7 @@ onderbreken. **Headroom** houdt een deel van elke organisatie vrij voor haar eig
 In het marktmechanisme (aanpak B) gaat urgentie altijd voor betalingsbereidheid.
 
 **Uit het model.** Met headroom stijgt de chat van gemeenten, die voor chat volledig van anderen afhangen,
-van 81% naar 100% binnen 10 s. Zonder delen kan 1 op de 5 chatvragen van gemeenten nergens terecht (79%):
+van 81% naar 99,8% binnen 10 s. Zonder delen kan 1 op de 5 chatvragen van gemeenten nergens terecht (79%):
 ze hebben zelf geen middelgroot model en hun interne data mag niet extern. Maar bij overbelasting (S3) maakt headroom de chat juist slechter, omdat
 organisaties dan minder voor elkaar opvangen. Er is dus geen instelling die altijd de beste is:
 headroom 30% wint in een gewone week, het batchvenster zonder headroom bij dubbele vraag.
@@ -156,7 +156,7 @@ scheiding is genoeg voor art. 67 AWR; dat moet juridisch getoetst worden.
 
 | Oplevering | Stand | Waar |
 |---|---|---|
-| Werkend prototype of demo, met label op wat gesimuleerd is | ✅ Motor, vier gateways, interface, beleidsmodel en dashboard; gelabeld als gesimuleerd in README, documenten en dashboard (label per scherm van de interface nog nalopen) | `engine/`, `frontend/`, `beleidsmodel/`, [dashboard](https://claude.ai/artifact/TW8dyKJYS1dxizYT34diFw) |
+| Werkend prototype of demo, met label op wat gesimuleerd is | ✅ Motor, vier gateways, interface, beleidsmodel en dashboard; gelabeld als gesimuleerd in README, documenten, dashboard en in de kopbalk van elke pagina van de interface | `engine/`, `frontend/`, `beleidsmodel/`, dashboard (`beleidsmodel/dashboard/index.html`) |
 | Regels voor routering, prioriteit en verrekening als leesbare configuratie of code | ✅ | `data/policy.yaml`, `data/network.yaml`, `config/variants/`, `beleidsmodel/model.py`, [ROUTERINGSREGELS.md](ROUTERINGSREGELS.md) |
 | Korte toelichting op aanpak, aannames, beperkingen en het juridische instrument | ✅ aanpak en aannames, 🟡 juridisch nog te toetsen | [AANPAK.md](AANPAK.md), [AANNAMES.md](AANNAMES.md), [BESTUUR.md](BESTUUR.md) |
 | Broncode open source op GitHub | 🟡 Licenties in orde, **repository nog privé** | `LICENSE`, `LICENSE-DATA` |
@@ -173,7 +173,7 @@ scheiding is genoeg voor art. 67 AWR; dat moet juridisch getoetst worden.
 | M1 | Gefedereerde routering, intern én extern, tussen minstens twee rollen; gesimuleerd expliciet | Vier gateways (één per rol) routeren intern en naar elkaar; daarnaast extern naar onderzoek-ai en eu-cloud. Gelabeld als gesimuleerd. | ✅ |
 | M2 | Op welke criteria wordt gerouteerd, en welke gegevens zijn nodig van afnemer en aanbieder | Zeven routeringsstappen en een tabel met gegevens van afnemer (dataklasse, urgentie, taak, tokens, deadline) en aanbieder (modellen, acceptatie, bezetting, headroom, eigenschappen, tarief). | ✅ [AANPAK.md](AANPAK.md#routeringscriteria-m2), [ROUTERINGSREGELS.md](ROUTERINGSREGELS.md) |
 | M3 | Concreet juridisch of bestuurlijk instrument, en waarom | Convenant onder GDI-governance, met een raamverwerkersovereenkomst (AVG) en SLA's per aanbieder. Geen gemeenschappelijke regeling: vraagt een Koninklijk Besluit voor Rijksdeelname en past niet bij een federatie zonder centrale partij. | ✅ ontwerp, 🟡 niet getoetst. [BESTUUR.md](BESTUUR.md#1-juridisch-en-bestuurlijk-instrument-m3) |
-| M4 | Expliciet mechanisme voor toewijzing en verrekening, voor gebruiker en aanbieder | Toewijzing: dataklasse → urgentie → eigen → andere overheid → extern, met headroom en batchvenster. Verrekening: kostprijs, boeking per plaatsing, maandelijks netto saldo, factor per urgentie, variant per token. | ✅ [BESTUUR.md](BESTUUR.md) |
+| M4 | Expliciet mechanisme voor toewijzing en verrekening, voor gebruiker en aanbieder | Toewijzing: dataklasse → urgentie → eigen → andere overheid → extern, met headroom en batchvenster. Verrekening: boeking per plaatsing en netto posities draaien in de motor (`settlement.py`, GPU-uren, fictieve tarieven); kostprijs, maandelijks saldo en de variant per token zijn ontwerp. | ✅ [BESTUUR.md](BESTUUR.md), [BESLUITEN.md B8](BESLUITEN.md#b8-verrekening-in-de-motor-per-plaatsing-in-gpu-uren-per-token-als-ontwerp) |
 | M5 | Open source (OSI-licentie code, CC BY 4.0 / CC0 documentatie), leesbare uitleg | Apache-2.0 voor code, CC BY 4.0 voor data en documentatie; uitleg in AANPAK.md en AANNAMES.md. **Repository moet nog openbaar.** | 🟡 |
 
 ### Should (onderscheidend)
@@ -191,7 +191,7 @@ scheiding is genoeg voor art. 67 AWR; dat moet juridisch getoetst worden.
 | X1 | Doen alsof het juridisch kader al bestaat | BESTUUR.md zegt bovenaan dat het kader nog niet bestaat; open vragen voor juristen staan erbij. | ✅ |
 | X2 | Alleen techniek of alleen beleid | Werkende motor, gateways en beleidsmodel, plus instrument, governance en verrekening. | ✅ |
 | X3 | Toewijzingsmechanisme impliciet laten | Volgorde en limieten staan expliciet in configuratie en in ROUTERINGSREGELS.md. | ✅ |
-| X4 | Gesimuleerde koppeling als live presenteren | Documenten en dashboard dragen het label "gesimuleerd"; de gateways geven gesimuleerde antwoorden. Label per scherm van de interface nog nalopen. **Let op in de pitch.** | 🟡 |
+| X4 | Gesimuleerde koppeling als live presenteren | Documenten, dashboard en elke pagina van de interface (kopbalk, `SimulatedBadge`) dragen het label "Gesimuleerd"; de gateways geven gesimuleerde antwoorden. **Let op in de pitch.** | ✅ |
 
 ### Could (bonus)
 
