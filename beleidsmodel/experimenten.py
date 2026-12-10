@@ -26,6 +26,7 @@ FIG = HERE / "figuren"
 RES = HERE / "resultaten"
 HEADROOMS = [0.0, 0.1, 0.2, 0.3]
 NUL = Beleid()
+GEEN = Beleid(delen=False)   # referentie zonder samenwerking ("ieder voor zich"); geen hefboomcombinatie
 KERN = [Beleid(), Beleid(headroom=0.2), Beleid(batchvenster=True),
         Beleid(headroom=0.2, batchvenster=True, grootte=2)]
 KLEUR = ["#444444", "#1f77b4", "#1b9e77", "#d95f02"]
@@ -103,6 +104,29 @@ def draai_alles(horizon: int):
                 w.writeheader()
             w.writerow(row)
     return runs, metr, org
+
+
+def draai_geen_delen(horizon: int, metr):
+    """Referentie zonder samenwerking per scenario, naast nulmeting en beste combinatie.
+
+    Schrijft resultaten/geen_delen_<week|maand>.csv. Geeft (runs, metr, org) met sleutel scenario.
+    """
+    runs, gmetr, gorg = {}, {}, {}
+    for sn, sc in scenarios(horizon).items():
+        m = InferentieNetwerk(GEEN, sc, horizon).run()
+        runs[sn], gmetr[sn], gorg[sn] = m, m.metrics(), m.metrics_per_org()
+    tag = "week" if horizon == 7 else "maand"
+    with (RES / f"geen_delen_{tag}.csv").open("w", newline="") as fh:
+        w = None
+        for sn in gmetr:
+            for variant, mt in (("geen delen", gmetr[sn]), ("nulmeting", metr[(sn, NUL)]),
+                                ("beste", metr[(sn, beste(metr, sn))])):
+                row = {"scenario": sn, "variant": variant, **{k: round(v, 3) for k, v in mt.items()}}
+                if w is None:
+                    w = csv.DictWriter(fh, fieldnames=list(row))
+                    w.writeheader()
+                w.writerow(row)
+    return runs, gmetr, gorg
 
 
 def toelaatbaar(metr, sn, b) -> bool:
@@ -662,6 +686,67 @@ def schrijf_overzicht(metr, org, horizon, pad):
     pad.write_text("\n".join(regels), encoding="utf-8")
 
 
+GEEN_KPI = [("p95_belasting_pct", "P95-belasting [%]"), ("kwartieren_zonder_headroom_pct", "Org-kwartieren >90% vol [%]"),
+            ("interactief_binnen_10s_pct", "Chat binnen 10 s [% tokens]"),
+            ("chat_gemeenten_binnen_10s_pct", "Chat gemeenten binnen 10 s [%]"),
+            ("kritiek_binnen_5s_pct", "Kritiek binnen 5 s [% tokens]"), ("gemiste_batch_deadlines", "Gemiste deadlines"),
+            ("aandeel_extern_tokens_pct", "Tokens extern [%]"), ("kosten_totaal_eur", "Kosten [EUR]")]
+GEEN_KLEUR = {"geen delen": "#bbbbbb", "nulmeting": "#444444", "beste": "#1f77b4"}
+
+
+def fig_geen_delen_gestapeld(runs, metr, geen_runs, horizon, naam):
+    """Gestapeld GPU-gebruik per organisatie (+ extern): geen delen, nulmeting en beste combinatie."""
+    scen = list(scenarios(horizon))
+    fig, axes = plt.subplots(len(scen), 3, figsize=(20, 2.8 * len(scen)), sharex=True, sharey=True)
+    for i, sn in enumerate(scen):
+        for j, (titel, m) in enumerate([("geen delen (ieder voor zich)", geen_runs[sn]),
+                                         ("nulmeting (delen zonder regels)", runs[(sn, NUL)]),
+                                         ("beste: " + beste(metr, sn).kort, runs[(sn, beste(metr, sn))])]):
+            ax = axes[i, j]
+            lagen, t = [], None
+            for o in ORGANISATIES:
+                t, y = uur(m.ts, f"gebruik_{o}_pct")
+                lagen.append(y * m.orgs[o].ref_gpus / 100)
+            lagen.append(sum(uur(m.ts, f"extern_{o}_ref_gpus")[1] for o in ORGANISATIES))
+            ax.stackplot(t, *lagen, colors=[*ORG_KLEUR.values(), "#999999"], alpha=0.85,
+                         labels=[*ORGANISATIES, "extern ingekocht"])
+            ax.axhline(m.nominaal, color="red", ls=":", lw=0.8)
+            as_tijd(ax, horizon)
+            ax.tick_params(labelsize=7)
+            if i == 0:
+                ax.set_title(titel, fontsize=11)
+            else:
+                ax.set_title(titel if j == 2 else "", fontsize=9)
+            if j == 0:
+                ax.set_ylabel(f"{sn}\nref-GPU's", fontsize=9)
+    axes[0, 0].legend(fontsize=7, loc="upper left", ncol=2)
+    fig.suptitle("Opgeteld GPU-gebruik per organisatie, uurgemiddelde: zonder samenwerking, delen zonder regels en "
+                 f"de beste combinatie. Rode stippellijn = eigen capaciteit (27) - "
+                 f"{'week' if horizon == 7 else 'maand'} - {SIM}", fontsize=11)
+    fig.autofmt_xdate()
+    save(fig, naam, dpi=90)
+
+
+def fig_geen_delen_kpi(metr, geen_metr, horizon, naam):
+    """Kerncijfers per scenario: geen delen, nulmeting en beste combinatie naast elkaar."""
+    scen = list(scenarios(horizon))
+    fig, axes = plt.subplots(2, 4, figsize=(22, 8))
+    for ax, (k, titel) in zip(axes.flat, GEEN_KPI):
+        for si, sn in enumerate(scen):
+            for v, (var, mt) in enumerate([("geen delen", geen_metr[sn]), ("nulmeting", metr[(sn, NUL)]),
+                                           ("beste", metr[(sn, beste(metr, sn))])]):
+                x = si + (v - 1) * 0.27
+                ax.bar(x, mt[k], 0.26, color=GEEN_KLEUR[var], label=var if si == 0 else None)
+                ax.text(x, mt[k], f"{mt[k]:.0f}", ha="center", va="bottom", fontsize=7)
+        ax.set_xticks(range(len(scen)), [s.split(" (")[0].replace(" ", "\n", 1) for s in scen], fontsize=8)
+        ax.set_title(titel, fontsize=10)
+        ax.grid(alpha=0.3, axis="y")
+    axes[0, 0].legend(fontsize=8)
+    fig.suptitle("Wat levert delen op? Geen delen (ieder voor zich) tegenover delen zonder regels (nulmeting) en de "
+                 f"beste combinatie - {'week' if horizon == 7 else 'maand'} - {SIM}", fontsize=12)
+    save(fig, naam, dpi=90)
+
+
 def main():
     import argparse
     ap = argparse.ArgumentParser()
@@ -687,6 +772,9 @@ def main():
         fig_dag_uur(runs, metr, horizon, f"{tag}_10_kalender_dag_x_uur.png")
         fig_over_tijd(runs, horizon, f"{tag}_11_metrics_per_dag.png")
         fig_kosten(runs, metr, horizon, f"{tag}_12_kosten_per_organisatie.png")
+        geen_runs, geen_metr, _ = draai_geen_delen(horizon, metr)
+        fig_geen_delen_gestapeld(runs, metr, geen_runs, horizon, f"{tag}_13_geen_delen_gestapeld.png")
+        fig_geen_delen_kpi(metr, geen_metr, horizon, f"{tag}_14_geen_delen_kerncijfers.png")
         for sn in scenarios(horizon):
             print(f"{tag} {sn}: beste = {beste(metr, sn).naam}", flush=True)
         del runs

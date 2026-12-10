@@ -28,6 +28,8 @@ Regels van de picker:
     openbare data mag extern; `bijzonder` blijft bij de eigen organisatie. Batch alleen extern als de
     deadline in gevaar is.
  9. Uitval: capaciteit valt weg; het werk van die organisatie volgt de regels hierboven.
+    Referentie "geen delen" (Beleid.delen=False): regel 7 vervalt, werk blijft bij de eigen organisatie of
+    gaat (als de dataklasse het toestaat) naar extern.
 10. Kosten: wie werk laat uitvoeren betaalt per GPU-uur van de uitvoerder: overheid en onderzoek-ai
     EUR 0,15 + 1,00 (kostprijs), eu-cloud EUR 4,50 (demo-aannames uit abm/aanbieders.csv).
 
@@ -107,14 +109,20 @@ class Beleid:
     batch_max_aandeel: float = 0.9
     escalatie_drempel: float = 0.5   # aanname: escaleer als een batch >50% van de eigen capaciteit per
                                      # vensterkwartier nodig heeft om de deadline te halen
+    delen: bool = True               # False = "ieder voor zich": geen werk naar andere overheden
+                                     # (referentie zonder samenwerking; extern blijft volgens de dataregels)
 
     @property
     def naam(self) -> str:
+        if not self.delen:
+            return "geen delen (ieder voor zich)"
         return (f"headroom {self.headroom:.0%}, venster {'aan' if self.batchvenster else 'uit'}, "
                 f"{GROOTTEBELEID[self.grootte]}")
 
     @property
     def kort(self) -> str:
+        if not self.delen:
+            return "geen delen"
         g = ["FIFO", "klein1e", "klein1e+batch"][self.grootte]
         return f"H{self.headroom * 100:.0f} | {'venster' if self.batchvenster else '-'} | {g}"
 
@@ -371,7 +379,7 @@ class InferentieNetwerk(mesa.Model):
         """Regels 7 en 8: eigen organisatie, dan andere overheden (laagste bezetting), dan extern."""
         eigen = [self.orgs[it.org]] if self.orgs[it.org].mag(it) and self.orgs[it.org].cap > 0 else []
         others = sorted((o for o in self.orgs.values() if o.naam != it.org and o.cap > 0 and o.mag(it)),
-                        key=lambda o: o.used / o.cap)
+                        key=lambda o: o.used / o.cap) if self.beleid.delen else []
         ext = []
         if it.tier != "batch" or it.job.escalated:
             ext = [a for a in self.extern if a.cap > 0 and a.mag(it)]
@@ -499,8 +507,19 @@ class InferentieNetwerk(mesa.Model):
                 return w
         return s[-1][0]
 
+    def onbediend(self, tier, org=None):
+        """Werk dat aan het eind van de run nog openstaat en al langer wacht dan de norm.
+
+        Telt mee als 'te laat' (wachttijd = tijd tot het eind van de run). Zonder deze correctie
+        zou chat die nergens terecht kan (bijv. bij "geen delen") uit de noemer verdwijnen.
+        """
+        end_s = self.n_slots * SLOT_S
+        return [(end_s - it.arrival_s, it.tokens * it.remaining / it.work, int(it.arrival_s // 86400), it.org)
+                for it in self.pending if it.tier == tier and (org is None or it.org == org)
+                and end_s - it.arrival_s > NORM_S[tier]]
+
     def wachttijd_stats(self, tier, org=None):
-        s = [x for x in self.wacht[tier] if org is None or x[3] == org]
+        s = [x for x in self.wacht[tier] if org is None or x[3] == org] + self.onbediend(tier, org)
         tot = sum(x[1] for x in s)
         gem = sum(w * t for w, t, *_ in s) / tot if tot else 0.0
         binnen = sum(t for w, t, *_ in s if w <= NORM_S[tier]) / tot * 100 if tot else 100.0

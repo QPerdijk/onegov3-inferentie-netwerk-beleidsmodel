@@ -125,6 +125,35 @@
     </div>
   </section>
 
+  <section id="geen-delen">
+    <h2>Wat levert delen op? Vergelijking met ieder voor zich</h2>
+    <p class="bm-note">De nulmeting deelt al capaciteit, maar zonder regels: werk gaat naar de overheid met de meeste vrije ruimte. Als extra referentie draait het model ook zonder samenwerking (ieder voor zich): elke organisatie gebruikt alleen haar eigen GPU's en koopt alleen openbare data extern in. Chat die nergens terecht kan (zoals chat van gemeenten op het middelgrote model met interne of vertrouwelijke data) telt als te laat.</p>
+    <div class="bm-row2">
+      <div class="bm-panel"><h3 class="bm-h3">Geen delen (ieder voor zich): opgeteld GPU-gebruik</h3>
+        <div class="bm-legend"><span><i class="bm-sw" data-sw="ministerie"></i>ministerie</span><span><i class="bm-sw" data-sw="uitvoering"></i>uitvoering</span><span><i class="bm-sw" data-sw="provincie"></i>provincie</span><span><i class="bm-sw" data-sw="gemeenten"></i>gemeenten</span><span><i class="bm-sw" data-sw="extern"></i>extern ingekocht</span></div>
+        <div class="bm-chart dash-skeleton" id="grafiek-stapel-geen" data-draw="stack" data-variant="geen_delen" data-source="tijd"></div></div>
+      <div class="bm-panel"><h3 class="bm-h3">Kerncijfers in dit scenario</h3>
+        <div class="bm-tablewrap">
+          <table class="bm-table" data-source="geen" data-row-key="rij">
+            <thead><tr>
+              <th>Variant</th>
+              <th data-field="p95_belasting_pct">P95 [%]</th>
+              <th data-field="kwartieren_zonder_headroom_pct">Kwartieren &gt;90% [%]</th>
+              <th data-field="interactief_binnen_10s_pct">Chat &lt;10 s [%]</th>
+              <th data-field="chat_gemeenten_binnen_10s_pct">Chat gemeenten [%]</th>
+              <th data-field="kritiek_binnen_5s_pct">Kritiek &lt;5 s [%]</th>
+              <th data-field="gemiste_batch_deadlines">Gemiste deadlines</th>
+              <th data-field="aandeel_extern_tokens_pct">Extern [%]</th>
+              <th data-field="kosten_totaal_eur">Kosten [EUR]</th>
+            </tr></thead>
+            <tbody data-draw="geentable"></tbody>
+          </table>
+        </div>
+        <p class="bm-card-x" style="margin-top: var(--cds-gap-sm)">Groen/rood: beter/slechter dan geen delen.</p>
+      </div>
+    </div>
+  </section>
+
   <section id="per-organisatie">
     <h2>GPU-belasting per organisatie</h2>
     <p class="bm-note">Uurgemiddelde, in % van de eigen GPU's van elke organisatie, inclusief werk dat ze voor anderen uitvoert.</p>
@@ -190,6 +219,7 @@
       <dt>Tokens extern</dt><dd>Deel van alle tokens bij onderzoek-ai of eu-cloud. Alleen openbare data mag naar buiten, en batches alleen als hun deadline in gevaar is.</dd>
       <dt>Kosten</dt><dd>GPU-uren maal het tarief van wie het werk uitvoert. Werk dat na de week doorloopt telt niet mee.</dd>
       <dt>Netto uitgeleend</dt><dd>GPU-uren die een organisatie voor anderen draaide, min wat anderen voor haar draaiden.</dd>
+      <dt>Geen delen</dt><dd>Referentie zonder samenwerking: geen werk naar andere overheden. Extern blijft volgens de dataregels (alleen openbare data). Dit is geen hefboom maar een ijkpunt om te zien wat delen oplevert.</dd>
       <dt>Scenario's</dt><dd>S0 gewone week; S1 ministerie zonder capaciteit van dinsdag t/m donderdag; S2 chat van de uitvoeringsorganisatie ×1,5 op werkdagen 08–20 (aangifteperiode); S3 alle vraag ×2.</dd>
     </dl>
   </details>

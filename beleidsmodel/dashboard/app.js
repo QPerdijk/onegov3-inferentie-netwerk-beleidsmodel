@@ -24,7 +24,7 @@ dash.calc('score_gem', {
 (function () {
   const ORGS = ['ministerie', 'uitvoering', 'provincie', 'gemeenten'];
   const state = { sc: 'S0', variant: 'beste' };
-  const DRAWINGS = ['takeaway', 'bestname', 'kv', 'kd', 'load', 'stack', 'orgload', 'extern', 'exttot', 'orgtable', 'rank'];
+  const DRAWINGS = ['takeaway', 'bestname', 'kv', 'kd', 'load', 'stack', 'orgload', 'extern', 'exttot', 'orgtable', 'geentable', 'rank'];
   const num = (v) => (v === null || v === undefined || v === '' ? NaN : +v);
   const fmt = (v, d) => (isNaN(v) ? '—' : v.toLocaleString('nl-NL', { minimumFractionDigits: d, maximumFractionDigits: d }));
   const parseT = d3.timeParse('%Y-%m-%dT%H:%M');
@@ -259,7 +259,7 @@ dash.calc('score_gem', {
     if (!chartState(el, t)) return;
     const v = el.getAttribute('data-variant');
     const rows = (o) => t.data.filter((r) => r.sid === state.sc && r.variant === v && r.organisatie === o);
-    // Zelfde y-as voor nulmeting en beste: hoogste totaal van beide varianten in dit scenario.
+    // Zelfde y-as voor alle varianten (nulmeting, beste, geen delen): hoogste totaal in dit scenario.
     const tot = d3.rollup(t.data.filter((r) => r.sid === state.sc && r.organisatie !== 'alle overheden'),
       (g) => d3.sum(g, (r) => num(r.gpus_in_gebruik) + num(r.extern_ref_gpus)), (r) => r.variant, (r) => r.tijd);
     const ymax = d3.max(Array.from(tot.values()).flatMap((mp) => Array.from(mp.values())));
@@ -321,6 +321,41 @@ dash.calc('score_gem', {
       fields.forEach((f) => { const td = document.createElement('td'); td.textContent = fmt(num(r[f]), digits[f] ?? 1); tr.append(td); });
       tbody.append(tr);
     }));
+  });
+
+  dash.draw('geentable', (tbody) => {
+    const g = dash.data('geen');
+    tbody.replaceChildren();
+    if (g.status !== 'ok') {
+      const tr = document.createElement('tr'); const td = document.createElement('td'); td.colSpan = 9;
+      td.textContent = g.status === 'error' ? 'Deze tabel kon niet laden.' : '—'; tr.append(td); tbody.append(tr); return;
+    }
+    // [veld, decimalen, richting: +1 hoger is beter, -1 lager is beter]
+    const fields = [['p95_belasting_pct', 0, -1], ['kwartieren_zonder_headroom_pct', 0, -1], ['interactief_binnen_10s_pct', 1, 1],
+      ['chat_gemeenten_binnen_10s_pct', 1, 1], ['kritiek_binnen_5s_pct', 1, 1], ['gemiste_batch_deadlines', 0, -1],
+      ['aandeel_extern_tokens_pct', 1, -1], ['kosten_totaal_eur', 0, -1]];
+    const ref = g.data.find((x) => x.sid === state.sc && x.variant === 'geen delen');
+    ['geen delen', 'nulmeting', 'beste'].forEach((v) => {
+      const r = g.data.find((x) => x.sid === state.sc && x.variant === v);
+      if (!r) return;
+      const tr = document.createElement('tr');
+      tr.setAttribute('data-key', enc(r.rij));
+      const c0 = document.createElement('td');
+      c0.textContent = v === 'geen delen' ? 'geen delen (ieder voor zich)' : v === 'nulmeting' ? 'nulmeting (delen zonder regels)' : `beste (${r.beleid})`;
+      if (v === 'beste') c0.style.fontWeight = 'var(--cds-font-weight-medium)';
+      tr.append(c0);
+      fields.forEach(([f, d, dir]) => {
+        const td = document.createElement('td');
+        td.textContent = fmt(num(r[f]), d);
+        if (ref && v !== 'geen delen') {
+          const diff = (num(r[f]) - num(ref[f])) * dir;
+          const eps = f === 'kosten_totaal_eur' ? 25 : 0.5;
+          if (Math.abs(diff) > eps) td.classList.add(diff > 0 ? 'bm-good' : 'bm-bad');
+        }
+        tr.append(td);
+      });
+      tbody.append(tr);
+    });
   });
 
   dash.draw('rank', (el) => {

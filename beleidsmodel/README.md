@@ -102,10 +102,16 @@ Begin bij **`OVERZICHT_RESULTATEN.md`** (alle resultaten met uitleg, grafieken u
 | 06 | Scorekaart | Alle netwerkmetrics t.o.v. de nulmeting |
 | 07-11 | Duurkromme, afweging, wachttijd, kalender, per dag | Piek, trade-offs, verdelingen |
 | 12 | Kosten per organisatie | Wie betaalt wat, bij wie |
+| 13-14 | Geen delen | Referentie zonder samenwerking (ieder voor zich) naast nulmeting en beste: gestapeld gebruik en kerncijfers |
 
 **Beste combinatie** = hoogste totaalscore: gemiddelde geschaalde verbetering t.o.v. de nulmeting over
 P95-belasting, kwartieren >90%, chat, chat gemeenten, kritiek, deadlines, extern en kosten (gelijk gewicht,
 aanname), onder de voorwaarde dat chat, deadlines en extern niet slechter worden dan de nulmeting.
+
+**Nulmeting en geen delen.** De nulmeting deelt al capaciteit, maar zonder regels. De referentie
+`Beleid(delen=False)` laat zien wat er gebeurt zonder samenwerking: werk blijft bij de eigen organisatie
+of gaat (alleen openbare data) naar extern. Chat of kritiek die aan het eind van de run nog openstaat en
+langer wacht dan de norm, telt als te laat. Alle aannames met bron: [`docs/AANNAMES.md`](../docs/AANNAMES.md).
 
 ## Data (`data/vraag.csv.gz`)
 

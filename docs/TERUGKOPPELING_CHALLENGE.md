@@ -3,7 +3,8 @@
 > **Gesimuleerd.** Alle organisaties, capaciteit, vraag en tarieven zijn fictief. De cijfers komen uit het
 > beleidsmodel (`beleidsmodel/`), één gesimuleerde week (ma 1 t/m zo 7 maart 2027). "Nulmeting" = geen
 > headroom, geen batchvenster, gewone volgorde; "beste" = de best scorende hefboomcombinatie per scenario.
-> Het juridische deel is een ontwerp, **niet juridisch getoetst**.
+> Het juridische deel is een ontwerp, **niet juridisch getoetst**. Alle aannames, met bron, staan in
+> [AANNAMES.md](AANNAMES.md).
 
 Dit document loopt de challenge ([`challenge/CHALLENGE.md`](challenge/CHALLENGE.md)) van boven naar
 beneden door en geeft per vraag of eis ons antwoord, de onderbouwing uit het model en waar het staat.
@@ -19,7 +20,25 @@ beneden door en geeft per vraag of eis ons antwoord, de onderbouwing uit het mod
 | S2 aangifte | chat uitvoering ×1,5 overdag | 100 → **94%** | 44 → **9%** | 94 → 94% | 76 → **98%** | 0 → 0 | 0 → 0% |
 | S3 druk | alle vraag ×2 | 100 → 100% | 86 → **42%** | 62 → 66% | 58 → 61% | 8 → **3** | 2 → 2% |
 
-Waarden: nulmeting → beste combinatie. Meer in
+Waarden: nulmeting → beste combinatie. De chatnorm van 10 s is een voorlopige teamkeuze (werkbaarheid van
+een chat); de totaalscore weegt alle metrics gelijk (aanname). Zie [AANNAMES.md](AANNAMES.md#6-metrics-en-hoe-beste-wordt-gekozen).
+
+**Let op: de nulmeting deelt al**, alleen zonder spelregels. Om te zien wat delen zelf oplevert, draait het
+model ook **zonder samenwerking** (ieder voor zich):
+
+| Scenario | Chat <10 s: geen delen / nulmeting / beste | Chat gemeenten | Kritiek <5 s | Gemiste deadlines | Kwartieren >90% vol |
+|---|---|---|---|---|---|
+| S0 gewone week | 96 / 96 / **100%** | 79 / 81 / **100%** | 97 / 99 / 99% | 1 / 0 / 0 | 28 / 36 / **1%** |
+| S1 uitval ministerie | **84** / 95 / 99% | 79 / 78 / **98%** | **88** / 98 / 98% | **5** / 0 / 0 | 31 / 42 / **6%** |
+| S2 aangifte | **85** / 94 / 94% | 79 / 76 / **98%** | 97 / 97 / 97% | 1 / 0 / 0 | 31 / 44 / **9%** |
+| S3 druk | 64 / 62 / 66% | 58 / 58 / 61% | 95 / 93 / 93% | 5 / 8 / 3 | 69 / 86 / 42% |
+
+Delen zonder regels maakt een gewone week drukker (batches van anderen vullen de GPU's), maar vangt
+uitval en pieken op. Met spelregels is het netwerk in elk scenario beter dan ieder voor zich. Meer in
+[AANNAMES.md, §7](AANNAMES.md#7-twee-referenties-de-nulmeting-en-geen-delen) en in het dashboard
+(sectie "Wat levert delen op?").
+
+Meer in
 [`beleidsmodel/OVERZICHT_RESULTATEN.md`](../beleidsmodel/OVERZICHT_RESULTATEN.md) en het
 [dashboard](https://claude.ai/artifact/TW8dyKJYS1dxizYT34diFw).
 
@@ -36,7 +55,8 @@ toetst zelf opnieuw of ze het verzoek mag en wil aannemen. Er is geen centrale b
 
 **Uit het model.** Bij uitval van het ministerie (S1, di–do) vangen de andere overheden het werk op: met
 de beste combinatie is 99% van de chat binnen 10 s klaar, zonder gemiste deadlines en met vrijwel geen
-externe inkoop (0,02% van de tokens).
+externe inkoop (0,02% van de tokens). **Zonder delen** zakt de chat in dat scenario naar 84%, kritiek naar
+88% binnen 5 s, en worden 5 batchdeadlines gemist.
 
 **Waar.** `engine/inferentienet/gateway.py`, `router.py`; [ROUTERINGSREGELS.md](ROUTERINGSREGELS.md).
 
@@ -78,7 +98,8 @@ onderbreken. **Headroom** houdt een deel van elke organisatie vrij voor haar eig
 In het marktmechanisme (aanpak B) gaat urgentie altijd voor betalingsbereidheid.
 
 **Uit het model.** Met headroom stijgt de chat van gemeenten, die voor chat volledig van anderen afhangen,
-van 81% naar 100% binnen 10 s. Maar bij overbelasting (S3) maakt headroom de chat juist slechter, omdat
+van 81% naar 100% binnen 10 s. Zonder delen kan 1 op de 5 chatvragen van gemeenten nergens terecht (79%):
+ze hebben zelf geen middelgroot model en hun interne data mag niet extern. Maar bij overbelasting (S3) maakt headroom de chat juist slechter, omdat
 organisaties dan minder voor elkaar opvangen. Er is dus geen instelling die altijd de beste is:
 headroom 30% wint in een gewone week, het batchvenster zonder headroom bij dubbele vraag.
 
@@ -122,7 +143,7 @@ scheiding is genoeg voor art. 67 AWR; dat moet juridisch getoetst worden.
 
 | Onderdeel | Antwoord | Status |
 |---|---|---|
-| **Rekenkracht delen op piekmomenten** | Werk dat niet past gaat naar de overheid met ruimte. S1 (uitval) en S2 (aangiftepiek) worden opgevangen zonder gemiste deadlines. | ✅ |
+| **Rekenkracht delen op piekmomenten** | Werk dat niet past gaat naar de overheid met ruimte. S1 (uitval) en S2 (aangiftepiek) worden opgevangen zonder gemiste deadlines; zonder delen zakt de chat daar naar 84–85%. | ✅ |
 | **Goede mix binnen en buiten de overheid** | Eerst overheid, dan onderzoek-ai (goedkoop, 's nachts, alleen batch), dan eu-cloud. Extern is in S0–S2 vrijwel nul en bij dubbele vraag 2% van de tokens. | ✅ |
 | **Per taak een passend model** | Modelklasse uit taak en omvang; een aanbieder komt alleen in aanmerking als ze dat model heeft. | ✅ |
 | **Gevoelige data blijft in de eigen organisatie** | Dataklassen als harde regel, zie kernvraag 6. | ✅ |
@@ -137,7 +158,7 @@ scheiding is genoeg voor art. 67 AWR; dat moet juridisch getoetst worden.
 |---|---|---|
 | Werkend prototype of demo, met label op wat gesimuleerd is | ✅ Motor, vier gateways, interface, beleidsmodel en dashboard; gelabeld als gesimuleerd in README, documenten en dashboard (label per scherm van de interface nog nalopen) | `engine/`, `frontend/`, `beleidsmodel/`, [dashboard](https://claude.ai/artifact/TW8dyKJYS1dxizYT34diFw) |
 | Regels voor routering, prioriteit en verrekening als leesbare configuratie of code | ✅ | `data/policy.yaml`, `data/network.yaml`, `config/variants/`, `beleidsmodel/model.py`, [ROUTERINGSREGELS.md](ROUTERINGSREGELS.md) |
-| Korte toelichting op aanpak, aannames, beperkingen en het juridische instrument | 🟡 Aanzet, nog te toetsen | [AANPAK.md](AANPAK.md), [BESTUUR.md](BESTUUR.md) |
+| Korte toelichting op aanpak, aannames, beperkingen en het juridische instrument | ✅ aanpak en aannames, 🟡 juridisch nog te toetsen | [AANPAK.md](AANPAK.md), [AANNAMES.md](AANNAMES.md), [BESTUUR.md](BESTUUR.md) |
 | Broncode open source op GitHub | 🟡 Licenties in orde, **repository nog privé** | `LICENSE`, `LICENSE-DATA` |
 | Pitch (3 min) en pitchdeck (max. 10 slides) | Wordt elders gemaakt | — |
 
@@ -153,7 +174,7 @@ scheiding is genoeg voor art. 67 AWR; dat moet juridisch getoetst worden.
 | M2 | Op welke criteria wordt gerouteerd, en welke gegevens zijn nodig van afnemer en aanbieder | Zeven routeringsstappen en een tabel met gegevens van afnemer (dataklasse, urgentie, taak, tokens, deadline) en aanbieder (modellen, acceptatie, bezetting, headroom, eigenschappen, tarief). | ✅ [AANPAK.md](AANPAK.md#routeringscriteria-m2), [ROUTERINGSREGELS.md](ROUTERINGSREGELS.md) |
 | M3 | Concreet juridisch of bestuurlijk instrument, en waarom | Convenant onder GDI-governance, met een raamverwerkersovereenkomst (AVG) en SLA's per aanbieder. Geen gemeenschappelijke regeling: vraagt een Koninklijk Besluit voor Rijksdeelname en past niet bij een federatie zonder centrale partij. | ✅ ontwerp, 🟡 niet getoetst. [BESTUUR.md](BESTUUR.md#1-juridisch-en-bestuurlijk-instrument-m3) |
 | M4 | Expliciet mechanisme voor toewijzing en verrekening, voor gebruiker en aanbieder | Toewijzing: dataklasse → urgentie → eigen → andere overheid → extern, met headroom en batchvenster. Verrekening: kostprijs, boeking per plaatsing, maandelijks netto saldo, factor per urgentie, variant per token. | ✅ [BESTUUR.md](BESTUUR.md) |
-| M5 | Open source (OSI-licentie code, CC BY 4.0 / CC0 documentatie), leesbare uitleg | Apache-2.0 voor code, CC BY 4.0 voor data en documentatie; uitleg in AANPAK.md. **Repository moet nog openbaar.** | 🟡 |
+| M5 | Open source (OSI-licentie code, CC BY 4.0 / CC0 documentatie), leesbare uitleg | Apache-2.0 voor code, CC BY 4.0 voor data en documentatie; uitleg in AANPAK.md en AANNAMES.md. **Repository moet nog openbaar.** | 🟡 |
 
 ### Should (onderscheidend)
 
@@ -184,15 +205,19 @@ scheiding is genoeg voor art. 67 AWR; dat moet juridisch getoetst worden.
 
 ## Deel 5. Wat de uitkomsten ons leren
 
-1. **Delen werkt, als het werk gespreid wordt.** De piek komt door batches overdag; headroom of het
-   batchvenster haalt die eraf zonder dat chat trager wordt.
-2. **Geen instelling is altijd de beste.** Headroom helpt in een gewone week, het batchvenster bij
+1. **Delen loont vooral als het misgaat.** Vergeleken met ieder voor zich vangt delen uitval (S1) en een
+   piek bij één organisatie (S2) op: chat 95 in plaats van 84%, geen gemiste deadlines in plaats van 5.
+   Kleine deelnemers zoals gemeenten kunnen zonder netwerk een deel van hun werk helemaal niet doen.
+2. **Delen zonder regels heeft een prijs.** In een gewone week maakt ongeregeld delen de GPU's voller
+   (P95 100% tegen 97%) omdat batches van anderen overdag binnenkomen. De spelregels lossen dat op: de piek
+   komt door batches overdag, en headroom of het batchvenster haalt die eraf zonder dat chat trager wordt.
+3. **Geen instelling is altijd de beste.** Headroom helpt in een gewone week, het batchvenster bij
    drukte. De netwerkraad moet de instelling dus per periode kunnen kiezen.
-3. **Beleid lost een echt tekort niet op.** Bij dubbele vraag blijft de piek 100%; dan is extra
+4. **Beleid lost een echt tekort niet op.** Bij dubbele vraag blijft de piek 100%; dan is extra
    capaciteit of externe inkoop nodig.
-4. **De uitvoeringsorganisatie draagt het netwerk.** Zij heeft 15 van de 27 referentie-GPU's en het enige
+5. **De uitvoeringsorganisatie draagt het netwerk.** Zij heeft 15 van de 27 referentie-GPU's en het enige
    groot-model; afspraken met haar zijn het belangrijkst.
-5. **Sommige knelpunten zijn inhoudelijk.** Het groot-model voor kritiek werk van de provincie en de norm
+6. **Sommige knelpunten zijn inhoudelijk.** Het groot-model voor kritiek werk van de provincie en de norm
    voor kritieke vertalingen van gemeenten vragen een besluit, geen routeringsregel.
 
 ## Deel 6. Wat er nog moet gebeuren
@@ -204,8 +229,10 @@ scheiding is genoeg voor art. 67 AWR; dat moet juridisch getoetst worden.
 | Vijfde lid in de demo laten aansluiten | S3, C3 | Team |
 | Verrekening per token in de motor | C2 | Team |
 | Extra capaciteit als hefboom in het beleidsmodel (bij vraag ×2) | Kernvraag 5 | Team |
+| Chatnorm (nu 10 s, voorlopig) toetsen met gebruikers | Metrics | Team met gebruikers |
+| Gewichten van de totaalscore laten vaststellen (nu gelijk) | Keuze van de beste combinatie | Netwerkraad (in het ontwerp) |
 | Pitch en pitchdeck | Oplevering | Elders in het team |
 
 Alle beperkingen van het model staan in
 [`beleidsmodel/OVERZICHT_RESULTATEN.md`](../beleidsmodel/OVERZICHT_RESULTATEN.md#beperkingen) en
-[AANPAK.md](AANPAK.md#aannames-en-beperkingen).
+[AANPAK.md](AANPAK.md#aannames-en-beperkingen); alle aannames met bron in [AANNAMES.md](AANNAMES.md).
