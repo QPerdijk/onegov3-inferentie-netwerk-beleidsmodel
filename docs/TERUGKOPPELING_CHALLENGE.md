@@ -40,7 +40,7 @@ uitval en pieken op. Met spelregels is het netwerk in elk scenario beter dan ied
 
 Meer in
 [`beleidsmodel/OVERZICHT_RESULTATEN.md`](../beleidsmodel/OVERZICHT_RESULTATEN.md) en het
-[dashboard](https://claude.ai/artifact/TW8dyKJYS1dxizYT34diFw).
+dashboard (`beleidsmodel/dashboard/index.html`).
 
 ---
 
@@ -156,7 +156,7 @@ scheiding is genoeg voor art. 67 AWR; dat moet juridisch getoetst worden.
 
 | Oplevering | Stand | Waar |
 |---|---|---|
-| Werkend prototype of demo, met label op wat gesimuleerd is | ✅ Motor, vier gateways, interface, beleidsmodel en dashboard; gelabeld als gesimuleerd in README, documenten en dashboard (label per scherm van de interface nog nalopen) | `engine/`, `frontend/`, `beleidsmodel/`, [dashboard](https://claude.ai/artifact/TW8dyKJYS1dxizYT34diFw) |
+| Werkend prototype of demo, met label op wat gesimuleerd is | ✅ Motor, vier gateways, interface, beleidsmodel en dashboard; gelabeld als gesimuleerd in README, documenten, dashboard en in de kopbalk van elke pagina van de interface | `engine/`, `frontend/`, `beleidsmodel/`, dashboard (`beleidsmodel/dashboard/index.html`) |
 | Regels voor routering, prioriteit en verrekening als leesbare configuratie of code | ✅ | `data/policy.yaml`, `data/network.yaml`, `config/variants/`, `beleidsmodel/model.py`, [ROUTERINGSREGELS.md](ROUTERINGSREGELS.md) |
 | Korte toelichting op aanpak, aannames, beperkingen en het juridische instrument | ✅ aanpak en aannames, 🟡 juridisch nog te toetsen | [AANPAK.md](AANPAK.md), [AANNAMES.md](AANNAMES.md), [BESTUUR.md](BESTUUR.md) |
 | Broncode open source op GitHub | 🟡 Licenties in orde, **repository nog privé** | `LICENSE`, `LICENSE-DATA` |
@@ -173,7 +173,7 @@ scheiding is genoeg voor art. 67 AWR; dat moet juridisch getoetst worden.
 | M1 | Gefedereerde routering, intern én extern, tussen minstens twee rollen; gesimuleerd expliciet | Vier gateways (één per rol) routeren intern en naar elkaar; daarnaast extern naar onderzoek-ai en eu-cloud. Gelabeld als gesimuleerd. | ✅ |
 | M2 | Op welke criteria wordt gerouteerd, en welke gegevens zijn nodig van afnemer en aanbieder | Zeven routeringsstappen en een tabel met gegevens van afnemer (dataklasse, urgentie, taak, tokens, deadline) en aanbieder (modellen, acceptatie, bezetting, headroom, eigenschappen, tarief). | ✅ [AANPAK.md](AANPAK.md#routeringscriteria-m2), [ROUTERINGSREGELS.md](ROUTERINGSREGELS.md) |
 | M3 | Concreet juridisch of bestuurlijk instrument, en waarom | Convenant onder GDI-governance, met een raamverwerkersovereenkomst (AVG) en SLA's per aanbieder. Geen gemeenschappelijke regeling: vraagt een Koninklijk Besluit voor Rijksdeelname en past niet bij een federatie zonder centrale partij. | ✅ ontwerp, 🟡 niet getoetst. [BESTUUR.md](BESTUUR.md#1-juridisch-en-bestuurlijk-instrument-m3) |
-| M4 | Expliciet mechanisme voor toewijzing en verrekening, voor gebruiker en aanbieder | Toewijzing: dataklasse → urgentie → eigen → andere overheid → extern, met headroom en batchvenster. Verrekening: kostprijs, boeking per plaatsing, maandelijks netto saldo, factor per urgentie, variant per token. | ✅ [BESTUUR.md](BESTUUR.md) |
+| M4 | Expliciet mechanisme voor toewijzing en verrekening, voor gebruiker en aanbieder | Toewijzing: dataklasse → urgentie → eigen → andere overheid → extern, met headroom en batchvenster. Verrekening: boeking per plaatsing en netto posities draaien in de motor (`settlement.py`, GPU-uren, fictieve tarieven); kostprijs, maandelijks saldo en de variant per token zijn ontwerp. | ✅ [BESTUUR.md](BESTUUR.md), [BESLUITEN.md B8](BESLUITEN.md#b8-verrekening-in-de-motor-per-plaatsing-in-gpu-uren-per-token-als-ontwerp) |
 | M5 | Open source (OSI-licentie code, CC BY 4.0 / CC0 documentatie), leesbare uitleg | Apache-2.0 voor code, CC BY 4.0 voor data en documentatie; uitleg in AANPAK.md en AANNAMES.md. **Repository moet nog openbaar.** | 🟡 |
 
 ### Should (onderscheidend)
@@ -191,7 +191,7 @@ scheiding is genoeg voor art. 67 AWR; dat moet juridisch getoetst worden.
 | X1 | Doen alsof het juridisch kader al bestaat | BESTUUR.md zegt bovenaan dat het kader nog niet bestaat; open vragen voor juristen staan erbij. | ✅ |
 | X2 | Alleen techniek of alleen beleid | Werkende motor, gateways en beleidsmodel, plus instrument, governance en verrekening. | ✅ |
 | X3 | Toewijzingsmechanisme impliciet laten | Volgorde en limieten staan expliciet in configuratie en in ROUTERINGSREGELS.md. | ✅ |
-| X4 | Gesimuleerde koppeling als live presenteren | Documenten en dashboard dragen het label "gesimuleerd"; de gateways geven gesimuleerde antwoorden. Label per scherm van de interface nog nalopen. **Let op in de pitch.** | 🟡 |
+| X4 | Gesimuleerde koppeling als live presenteren | Documenten, dashboard en elke pagina van de interface (kopbalk, `SimulatedBadge`) dragen het label "Gesimuleerd"; de gateways geven gesimuleerde antwoorden. **Let op in de pitch.** | ✅ |
 
 ### Could (bonus)
 

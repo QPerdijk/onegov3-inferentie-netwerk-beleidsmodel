@@ -43,7 +43,7 @@ bonus C2 (verrekening per token). De technische aanpak staat in [AANPAK.md](AANP
 | `bijzonder` (bijv. fiscaal geheim) verlaat de eigen organisatie nooit | Is technische scheiding genoeg voor art. 67 AWR? | Ja: de data gaat niet naar een ander, dus het delen van rekenkracht raakt de geheimhoudingsplicht niet. **Toetsen.** |
 | `vertrouwelijk` mag binnen de federatie draaien | Wie is verantwoordelijke en wie verwerker? | Aanvrager = verantwoordelijke, uitvoerder = verwerker, via de raamverwerkersovereenkomst. **Toetsen.** |
 | Leden betalen elkaar voor capaciteit | Is dat een overheidsopdracht? | Kostprijs zonder winst, binnen publiek-publieke samenwerking (art. 2.24c Aw, art. 25h Wet Markt en Overheid). **Toetsen.** |
-| Openbare en interne data mag naar een EU-cloud | Welke contracteisen? | EU-jurisdictie, zero data retention, geen training; vastgelegd in het inkoopcontract. |
+| Openbare en interne data mag naar een EU-cloud (zo in de startermotor; het beleidsmodel stuurt voorlopig alleen `openbaar` extern, zie [BESLUITEN.md B3](BESLUITEN.md#b3-externe-partijen-krijgen-in-het-beleidsmodel-alleen-openbaar)) | Welke contracteisen? | EU-jurisdictie, zero data retention, geen training; vastgelegd in het inkoopcontract. |
 | Elke routeringsbeslissing wordt gelogd en uitgelegd | Bewaartermijn, transparantie, gebruik bij geschil | Logs zonder inhoud van prompts; bewaartermijn vast te leggen in het convenant. |
 | Gedeelde AI-infrastructuur | AI Act en BIO2 | Elke aanbieder blijft verantwoordelijk voor de beveiliging van haar eigen locatie (BIO2); het netwerk voegt geen nieuw AI-systeem toe, alleen routering. **Toetsen.** |
 

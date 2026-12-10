@@ -6,12 +6,15 @@ Een prototype van een gedeeld inferentienetwerk voor de overheid. Een ministerie
 
 Waarom we zo begonnen zijn en welke principes we volgen: [docs/STARTPUNT.md](docs/STARTPUNT.md).
 
+**Keuzes en onderbouwing:** [docs/BESLUITEN.md](docs/BESLUITEN.md) zet per keuze op een rij wat we kozen, welk alternatief er was en waar het bewijs staat, ook waar we afwijken van de starter of de brief. Er staan drie modellen in deze repo (`engine/`, `beleidsmodel/`, `abm/`); welk model welke vraag beantwoordt staat in [BESLUITEN.md, B1](docs/BESLUITEN.md#b1-drie-modellen-in-één-repository-welk-model-beantwoordt-welke-vraag). Per criterium van de challenge: [docs/TERUGKOPPELING_CHALLENGE.md](docs/TERUGKOPPELING_CHALLENGE.md).
+
 Challenge: [govtechnl/onegov3-inferentie-netwerk](https://github.com/govtechnl/onegov3-inferentie-netwerk) (naslagkopie in `docs/challenge/`).
 
 ## Wat zit erin
 
 | Map | Wat |
 |---|---|
+| `beleidsmodel/` | Beleidsmodel (Mesa + EMA Workbench): welke spelregels verlagen de piek zonder dat chat trager wordt. Bron van alle cijfers in de documenten; dashboard in `beleidsmodel/dashboard/`. Zie [beleidsmodel/README.md](beleidsmodel/README.md). |
 | `abm/` | Zelfstandig Mesa-ABM: drie Python-bestanden, README en twee CSV's. Vier overheidsrollen plus onderzoek en commercieel; uurstappen, GPU-seconden en kostendeling. Zie [abm/README.md](abm/README.md). |
 | `engine/` | De rekenmotor: router, dagsimulator, verrekening, marktmechanisme en mock-gateways (overgenomen uit de starter-repo, met twee reparaties in de gateways en optionele uitbreidingen voor het jaarmodel en de batchplanning: zie [docs/wijzigingen-starter.md](docs/wijzigingen-starter.md)) |
 | `data/` | Het netwerk (`network.yaml`), de regels (`policy.yaml`), scenario's en de vraag per kwartier |
@@ -130,6 +133,7 @@ Houd je aan de challenge-regels:
 - [x] Routeringsregels op een rij: [docs/ROUTERINGSREGELS.md](docs/ROUTERINGSREGELS.md)
 - [x] Dataklassen en juridische termen: [docs/DATACLASSIFICATIE.md](docs/DATACLASSIFICATIE.md)
 - [x] Aannames en aanpak van het beleidsmodel, met bron per aanname: [docs/AANNAMES.md](docs/AANNAMES.md)
+- [x] Keuzelogboek met onderbouwing per keuze: [docs/BESLUITEN.md](docs/BESLUITEN.md)
 - [x] Terugkoppeling op de challenge, vraag voor vraag: [docs/TERUGKOPPELING_CHALLENGE.md](docs/TERUGKOPPELING_CHALLENGE.md)
 - [ ] Repository openbaar maken
 - [ ] Pitchdeck (max. 10 slides) en inzending op Alkemio vóór do 10 december 14:00

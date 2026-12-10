@@ -20,7 +20,7 @@ In een gewone week brengt een combinatie van headroom en "klein eerst" de P95-be
 | S2 aangifte | Chat bij de uitvoeringsorganisatie ×1,5 op werkdagen 08:00–20:00. |
 | S3 druk | Alle vraag ×2. |
 
-De grafieken hieronder zijn dezelfde als in het [dashboard](https://claude.ai/artifact/TW8dyKJYS1dxizYT34diFw), waar je ook per scenario kunt kiezen. De data komt uit `dashboard_data.py` (`dashboard/tijd.json` en `dashboard/kpi.json`).
+De grafieken hieronder zijn dezelfde als in het dashboard (`dashboard/index.html` in deze map), waar je ook per scenario kunt kiezen. De data komt uit `dashboard_data.py` (`dashboard/tijd.json` en `dashboard/kpi.json`).
 
 ## Hefbomen en metrics
 
