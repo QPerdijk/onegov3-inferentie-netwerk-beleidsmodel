@@ -117,7 +117,7 @@ hefbomen die we konden doorrekenen:
 **Waarom.** Het model laat zien waar het probleem zit: **delen zonder regels maakt een gewone week drukker**
 (kwartieren boven 90%: 28% zonder delen, 36% met ongeregeld delen), omdat batches van anderen overdag
 binnenkomen. Met headroom 30% en "klein eerst" zakt dat naar 1%, en stijgt chat binnen 10 s bij de gemeenten
-van 81% naar 100% ([OVERZICHT_RESULTATEN.md](../beleidsmodel/OVERZICHT_RESULTATEN.md)). Dat is precies het
+van 81% naar 99,8% ([OVERZICHT_RESULTATEN.md](../beleidsmodel/OVERZICHT_RESULTATEN.md)). Dat is precies het
 effect dat de brief vraagt.
 
 **Beperking.** Een overstaptol en een minimale winst zitten niet in het beleidsmodel en het ABM. In het
@@ -212,6 +212,48 @@ dus moeilijk controleerbaar. Een harde regel is te toetsen in de log van elke be
 
 ---
 
+## B11. Regels per model naast elkaar, en welke het voorstel is
+
+De drie modellen zijn op verschillende momenten gebouwd en gebruiken deels andere regels. **Ons voorstel
+volgt het beleidsmodel**, omdat daar de cijfers en de onderbouwing vandaan komen. De andere twee laten
+zien dat de routering werkt (engine) en wat delen over een jaar doet (ABM).
+
+| Regel | `engine/` (starter) | `abm/` | `beleidsmodel/` (voorstel) |
+|---|---|---|---|
+| Wat mag naar extern | `openbaar` en `intern` | `openbaar` en `intern` | Alleen `openbaar` (B3) |
+| `vertrouwelijk` | Alleen andere overheden | Alleen andere overheden | Alleen andere overheden |
+| `bijzonder` | Alleen eigen organisatie | Alleen eigen organisatie | Alleen eigen organisatie |
+| Bescherming van de ontvanger | `min_gain` 30 s / 20%, max. 85% bezetting, overstaptol 5 s + 10% | Deelplafond 40%, eigenbescherming 75% | Headroom 0–30% voor batch en werk van anderen (B4) |
+| Batch | Norm 8 uur (variant: deadline per opdracht) | Deadline per opdracht | Batchvenster 17–07 uur en weekend |
+| Chatnorm | 60 s | n.v.t. | 10 s (B6) |
+| Tarief overheden | €1,50–2,80 per locatie | Kostprijs €1,15 | Kostprijs €1,15 (B8) |
+
+De regels voor `vertrouwelijk` en `bijzonder` zijn in alle drie gelijk. De verschillen zitten in extern,
+bescherming en tarief.
+
+---
+
+## B12. Wat de metrics wel en niet laten zien
+
+- **De capaciteit is er, maar op het verkeerde moment.** In een gewone week is de benutting over 24 uur
+  48%, in kantooruren 94% (S0, nulmeting). Dat is de kern van het voorstel: werk verschuiven in de tijd en
+  naar wie ruimte heeft, in plaats van op de piek capaciteit bij te kopen.
+- **P95-belasting zit in de nulmeting tegen het plafond.** De bezetting kan niet boven 100% en de
+  wachtrijformule rekent met hooguit 99%. "100% → 76%" betekent dus: van vol naar met ruimte, niet een
+  daling van 24% van de vraag. Het aandeel kwartieren waarin een organisatie boven 90% zit (S0: 35,5% →
+  0,6%) meet het effect beter.
+- **Kosten onderscheiden de varianten nauwelijks.** Omdat alle overheden dezelfde kostprijs hebben en er in
+  S0 t/m S2 bijna niets extern gaat, blijven de kosten per miljard tokens in S0 €9,9 in elke variant. De
+  kostmetric telt mee in de totaalscore, maar bepaalt de keuze niet.
+- **Eén vraagreeks.** De vraag is één synthetische realisatie (vaste seed `20270301`), zonder herhalingen.
+  Kleine verschillen tussen combinaties kunnen ruis zijn. EMA varieert de vraagfactor, de piek en de uitval,
+  maar niet het toeval in de vraag. Meerdere seeds draaien is een volgende stap.
+
+Reproduceren: `cd beleidsmodel && python draai.py --scenario S0 --headroom 0.3 --grootte 1` geeft de
+S0-cijfers hierboven (ongeveer 6 seconden).
+
+---
+
 ## Beperkingen en vervolgstappen
 
 | Beperking | Gevolg | Waar beschreven |
@@ -221,4 +263,5 @@ dus moeilijk controleerbaar. Een harde regel is te toetsen in de log van elke be
 | Geen VRAM en geen laadtijd van modellen | Model is optimistisch | [AANNAMES.md §8](AANNAMES.md#8-overzicht-welke-aannames-zijn-het-gevoeligst) |
 | Organisaties volgen altijd de regels | Egoïsme en een uitleenplafond niet getest | [OVERZICHT_RESULTATEN.md](../beleidsmodel/OVERZICHT_RESULTATEN.md) |
 | Vijfde lid niet in de demo getest | S3/C3 alleen ontwerp | [AANPAK.md](AANPAK.md) |
+| Eén vraagreeks met vaste seed, geen herhalingen | Kleine verschillen kunnen ruis zijn | B12 |
 | Bij dubbele vraag lost geen regel het tekort op | Extra capaciteit nodig | [TERUGKOPPELING_CHALLENGE.md](TERUGKOPPELING_CHALLENGE.md) |

@@ -6,6 +6,8 @@ Een prototype van een gedeeld inferentienetwerk voor de overheid. Een ministerie
 
 Waarom we zo begonnen zijn en welke principes we volgen: [docs/STARTPUNT.md](docs/STARTPUNT.md).
 
+**Kern van het voorstel.** De capaciteit is er, maar op het verkeerde moment: in een gesimuleerde gewone week is de benutting over 24 uur 48% en in kantooruren 94%. Spelregels voor delen (headroom en een batchvenster) halen de piek eraf zonder dat chat trager wordt. Zie [docs/BESLUITEN.md, B12](docs/BESLUITEN.md#b12-wat-de-metrics-wel-en-niet-laten-zien).
+
 **Keuzes en onderbouwing:** [docs/BESLUITEN.md](docs/BESLUITEN.md) zet per keuze op een rij wat we kozen, welk alternatief er was en waar het bewijs staat, ook waar we afwijken van de starter of de brief. Er staan drie modellen in deze repo (`engine/`, `beleidsmodel/`, `abm/`); welk model welke vraag beantwoordt staat in [BESLUITEN.md, B1](docs/BESLUITEN.md#b1-drie-modellen-in-één-repository-welk-model-beantwoordt-welke-vraag). Per criterium van de challenge: [docs/TERUGKOPPELING_CHALLENGE.md](docs/TERUGKOPPELING_CHALLENGE.md).
 
 Challenge: [govtechnl/onegov3-inferentie-netwerk](https://github.com/govtechnl/onegov3-inferentie-netwerk) (naslagkopie in `docs/challenge/`).

@@ -53,7 +53,7 @@ totaalscore die chat, deadlines en extern niet slechter maakt.
 
 | Scenario | Beste combinatie | P95-belasting | Kwartieren >90% vol | Chat <10 s | Chat gemeenten | Gemiste deadlines | Oordeel |
 |---|---|---|---|---|---|---|---|
-| **S0 nulmeting** (gewone week) | headroom 30%, klein eerst | 100 → **76%** | 36 → **1%** | 96 → **100%** | 81 → **100%** | 0 → 0 | ✅ Doel gehaald: piek omlaag, chat beter |
+| **S0 nulmeting** (gewone week) | headroom 30%, klein eerst | 100 → **76%** | 36 → **1%** | 96 → **100%** | 81 → **99,8%** | 0 → 0 | ✅ Doel gehaald: piek omlaag, chat beter |
 | **S1 uitval ministerie** (di–do, 3 van de 7 dagen) | headroom 10%, klein eerst | 100 → **90%** | 42 → **6%** | 95 → **99%** | 78 → **98%** | 0 → 0 | ✅ Opgevangen, vooral door de uitvoeringsorganisatie |
 | **S2 aangifte** (chat uitvoering ×1,5) | headroom 20% | 100 → **94%** | 44 → **9%** | 94 → **94%** | 76 → **98%** | 0 → 0 | 🟡 Lukt net; de uitvoeringsorganisatie zit vaak vol |
 | **S3 druk** (alle vraag ×2) | batchvenster, klein eerst | 100 → 100% | 86 → **42%** | 62 → 66% | 58 → 61% | 8 → **3** | ❌ Capaciteitstekort; beleid verzacht alleen |

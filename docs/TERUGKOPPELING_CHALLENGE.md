@@ -15,7 +15,7 @@ beneden door en geeft per vraag of eis ons antwoord, de onderbouwing uit het mod
 
 | Scenario | Wat er gebeurt | P95-belasting | Kwartieren >90% vol | Chat <10 s | Chat gemeenten <10 s | Gemiste deadlines | Tokens extern |
 |---|---|---|---|---|---|---|---|
-| S0 gewone week | — | 100 → **76%** | 36 → **1%** | 96 → **100%** | 81 → **100%** | 0 → 0 | 0 → 0% |
+| S0 gewone week | — | 100 → **76%** | 36 → **1%** | 96 → **100%** | 81 → **99,8%** | 0 → 0 | 0 → 0% |
 | S1 uitval ministerie | GPU's ministerie di–do weg | 100 → **90%** | 42 → **6%** | 95 → **99%** | 78 → **98%** | 0 → 0 | 0 → 0% |
 | S2 aangifte | chat uitvoering ×1,5 overdag | 100 → **94%** | 44 → **9%** | 94 → 94% | 76 → **98%** | 0 → 0 | 0 → 0% |
 | S3 druk | alle vraag ×2 | 100 → 100% | 86 → **42%** | 62 → 66% | 58 → 61% | 8 → **3** | 2 → 2% |
@@ -28,7 +28,7 @@ model ook **zonder samenwerking** (ieder voor zich):
 
 | Scenario | Chat <10 s: geen delen / nulmeting / beste | Chat gemeenten | Kritiek <5 s | Gemiste deadlines | Kwartieren >90% vol |
 |---|---|---|---|---|---|
-| S0 gewone week | 96 / 96 / **100%** | 79 / 81 / **100%** | 97 / 99 / 99% | 1 / 0 / 0 | 28 / 36 / **1%** |
+| S0 gewone week | 96 / 96 / **100%** | 79 / 81 / **99,8%** | 97 / 99 / 99% | 1 / 0 / 0 | 28 / 36 / **1%** |
 | S1 uitval ministerie | **84** / 95 / 99% | 79 / 78 / **98%** | **88** / 98 / 98% | **5** / 0 / 0 | 31 / 42 / **6%** |
 | S2 aangifte | **85** / 94 / 94% | 79 / 76 / **98%** | 97 / 97 / 97% | 1 / 0 / 0 | 31 / 44 / **9%** |
 | S3 druk | 64 / 62 / 66% | 58 / 58 / 61% | 95 / 93 / 93% | 5 / 8 / 3 | 69 / 86 / 42% |
@@ -98,7 +98,7 @@ onderbreken. **Headroom** houdt een deel van elke organisatie vrij voor haar eig
 In het marktmechanisme (aanpak B) gaat urgentie altijd voor betalingsbereidheid.
 
 **Uit het model.** Met headroom stijgt de chat van gemeenten, die voor chat volledig van anderen afhangen,
-van 81% naar 100% binnen 10 s. Zonder delen kan 1 op de 5 chatvragen van gemeenten nergens terecht (79%):
+van 81% naar 99,8% binnen 10 s. Zonder delen kan 1 op de 5 chatvragen van gemeenten nergens terecht (79%):
 ze hebben zelf geen middelgroot model en hun interne data mag niet extern. Maar bij overbelasting (S3) maakt headroom de chat juist slechter, omdat
 organisaties dan minder voor elkaar opvangen. Er is dus geen instelling die altijd de beste is:
 headroom 30% wint in een gewone week, het batchvenster zonder headroom bij dubbele vraag.
