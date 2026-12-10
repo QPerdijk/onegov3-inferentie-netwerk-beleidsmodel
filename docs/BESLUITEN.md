@@ -14,8 +14,10 @@ Overzicht per criterium van de challenge: [TERUGKOPPELING_CHALLENGE.md](TERUGKOP
 
 ## B1. Drie modellen in één repository: welk model beantwoordt welke vraag
 
-**Wat de lezer kan verwarren.** De interface rekent met de startermotor (`engine/`), terwijl de kerncijfers
-in de documenten uit `beleidsmodel/` komen. Daarnaast staat nog een ABM in `abm/`.
+**Hoe de drie modellen samenhangen.** Elk model beantwoordt een eigen vraag. De startermotor (`engine/`)
+laat zien hoe één verzoek wordt gerouteerd en waarom; daarop draait de interface. Het beleidsmodel
+(`beleidsmodel/`) vergelijkt spelregels over een hele week en levert de kerncijfers in de documenten. Het
+ABM (`abm/`) verkent het jaarritme en de kostendeling.
 
 | Model | Vraag die het beantwoordt | Tijdstap | Wordt gebruikt voor |
 |---|---|---|---|
@@ -29,7 +31,7 @@ te vergelijken. Om beleidskeuzes te onderbouwen hebben we een apart model nodig 
 langere tijd doet (24 hefboomcombinaties × 4 scenario's, en 40 × 24 in EMA). Beide gebruiken hetzelfde
 netwerk: dezelfde zes aanbieders en dezelfde dataklassen.
 
-**Waar ze verschillen** (bewust, en bekend):
+**Bewuste verschillen tussen de modellen:**
 - Extern: de startermotor laat `openbaar` en `intern` naar een externe partij gaan, het beleidsmodel alleen
   `openbaar` (zie B3).
 - Anti-greedy-regels: de startermotor gebruikt `min_gain`, `receiving_protection` en `switching_toll`, het
@@ -65,7 +67,7 @@ voor echte schaarste, niet de standaard.
 
 ## B3. Externe partijen krijgen in het beleidsmodel alleen `openbaar`
 
-**Afwijking.** De starter (`data/network.yaml`, `accepts_from_others`) laat onderzoek-ai en eu-cloud ook
+**Verschil met de starter.** De starter (`data/network.yaml`, `accepts_from_others`) laat onderzoek-ai en eu-cloud ook
 `intern` verwerken. Het beleidsmodel is strenger (`EXTERN_MAG = ("openbaar",)` in `beleidsmodel/model.py`).
 
 **Waarom.**
@@ -76,11 +78,11 @@ voor echte schaarste, niet de standaard.
 - De brief noemt digitale autonomie en het binnenhouden van gevoelige data als kern. Een strengere regel
   past daarbij.
 
-**Wat het kost (uit het model).** Weinig. Met deze regel gaat in S0 t/m S2 vrijwel niets naar extern
+**Effect in het model.** Weinig. Met deze regel gaat in S0 t/m S2 vrijwel niets naar extern
 (0 tot 0,02% van de tokens), en ook zonder extern worden de normen in die scenario's gehaald. Alleen bij
 dubbele vraag (S3) is extern nodig: 2% van de tokens.
 
-**Eerlijk.** We hebben **niet** doorgerekend wat er verandert als `intern` wel extern mag. In
+**Beperking.** We hebben **niet** doorgerekend wat er verandert als `intern` wel extern mag. In
 [AANNAMES.md §8](AANNAMES.md#8-overzicht-welke-aannames-zijn-het-gevoeligst) staat deze aanname als
 "groot voor extern en gemeenten". [BESTUUR.md](BESTUUR.md) beschrijft de contracteisen waaronder `intern`
 later naar een EU-cloud zou kunnen; dat is de route als de juridische toets positief is.
@@ -107,7 +109,7 @@ binnenkomen. Met headroom 30% en "klein eerst" zakt dat naar 1%, en stijgt chat 
 van 81% naar 100% ([OVERZICHT_RESULTATEN.md](../beleidsmodel/OVERZICHT_RESULTATEN.md)). Dat is precies het
 effect dat de brief vraagt.
 
-**Eerlijk.** Een overstaptol en een minimale winst zitten niet in het beleidsmodel en het ABM. In het
+**Beperking.** Een overstaptol en een minimale winst zitten niet in het beleidsmodel en het ABM. In het
 beleidsmodel heeft werk elders wel een vaste vertraging (0,5 s naar een andere overheid, 1 s naar extern),
 wat werkt als een kleine tol. Het effect van `min_gain` zelf is alleen in de startermotor te zien (Scenario,
 naïef tegenover gecoördineerd).
@@ -130,7 +132,7 @@ Het model maakt die afweging zichtbaar, en dat is de reden om het als beleidsins
 
 ## B6. Chat binnen 10 s als norm in het beleidsmodel
 
-**Afwijking.** De starter gebruikt 60 s voor `interactief`. Het beleidsmodel meet chat binnen 10 s.
+**Verschil met de starter.** De starter gebruikt 60 s voor `interactief`. Het beleidsmodel meet chat binnen 10 s.
 
 **Waarom.** De brief zegt dat interactief werk "vrijwel direct" moet zijn. Een minuut wachten op een
 chatantwoord is niet werkbaar; 10 s is strenger en dus een zwaardere toets voor de spelregels. Het getal is
@@ -154,7 +156,7 @@ aanbieder. Details en open vragen: [BESTUUR.md §1](BESTUUR.md#1-juridisch-en-be
 - **Alleen SLA's tussen paren:** schaalt niet; bij n leden zijn n(n−1)/2 afspraken nodig, en er is dan geen
   plek voor gezamenlijke regels, verrekening en escalatie.
 
-**Eerlijk.** Niet getoetst door een jurist. Vier open vragen staan in BESTUUR.md, waaronder of een
+**Beperking.** Niet getoetst door een jurist. Vier open vragen staan in BESTUUR.md, waaronder of een
 convenant bindend genoeg is voor verrekening, en of technische scheiding voldoende is voor art. 67 AWR.
 
 ---
@@ -199,7 +201,7 @@ dus moeilijk controleerbaar. Een harde regel is te toetsen in de log van elke be
 
 ---
 
-## Bekende beperkingen die we niet hebben opgelost
+## Beperkingen en vervolgstappen
 
 | Beperking | Gevolg | Waar beschreven |
 |---|---|---|
