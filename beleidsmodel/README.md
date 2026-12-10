@@ -89,7 +89,7 @@ dan de spec). Tarieven zijn demo-aannames uit de CSV.
 
 ## Figuren (`figuren/`, horizon een week)
 
-Begin bij **`OVERZICHT.md`** en **`week_00_OVERZICHT.png`**.
+Begin bij **`OVERZICHT_RESULTATEN.md`** (alle resultaten met uitleg, grafieken uit het dashboard), daarna **`OVERZICHT.md`** en **`week_00_OVERZICHT.png`**.
 
 | Nr | Figuur | Vraag die hij beantwoordt |
 |---|---|---|
