@@ -14,20 +14,31 @@ Overzicht per criterium van de challenge: [TERUGKOPPELING_CHALLENGE.md](TERUGKOP
 
 ## B1. Drie modellen in één repository: welk model beantwoordt welke vraag
 
-**Hoe de drie modellen samenhangen.** Elk model beantwoordt een eigen vraag. De startermotor (`engine/`)
-laat zien hoe één verzoek wordt gerouteerd en waarom; daarop draait de interface. Het beleidsmodel
-(`beleidsmodel/`) vergelijkt spelregels over een hele week en levert de kerncijfers in de documenten. Het
-ABM (`abm/`) verkent het jaarritme en de kostendeling.
+**Hoe de drie modellen samenhangen.** Elk model beantwoordt een eigen vraag. Het ABM (`abm/`) rekent
+een heel jaar per uur door en voedt de hoofdpagina's van de interface. Het beleidsmodel (`beleidsmodel/`)
+vergelijkt spelregels over een week en levert de kerncijfers in de documenten. De startermotor (`engine/`)
+routeert per verzoek met uitleg en draait de HTTP-gateways.
 
-| Model | Vraag die het beantwoordt | Tijdstap | Wordt gebruikt voor |
+| Model | Vraag die het beantwoordt | Tijdstap en periode | Wordt gebruikt voor |
 |---|---|---|---|
-| `engine/` (starter, met reparaties) | Werkt de routering per verzoek, en is elke beslissing uitlegbaar? | Per verzoek, dag per kwartier | Interface (Routeer, Gateways, Scenario, Verrekening, Jaar), vier HTTP-gateways, verrekening en markt. Bewijs voor M1, M2, M4 en S1. |
-| `beleidsmodel/` (Mesa + EMA Workbench) | Welke spelregels (headroom, batchvenster, groottebeleid) verlagen de piek zonder dat chat of kritiek werk trager wordt? | Kwartier, een week (optioneel een maand) | Alle cijfers in TERUGKOPPELING_CHALLENGE.md, OVERZICHT_RESULTATEN.md en het dashboard. Onderbouwing van de spelregels in M4 en van kernvraag 5. |
-| `abm/` (Mesa) | Wat levert capaciteit delen op over een heel kalenderjaar, met kostendeling? | Uur, een jaar | Een verkenning van kosten en jaarritme. Niet gebruikt voor de cijfers in de documenten. |
+| `abm/` (Mesa) | Wat levert capaciteit delen op, en wat kost het, over een heel kalenderjaar? | Uur, een jaar | Interfacepagina's Dashboard (startpagina), Routering, Organisaties en Berekeningen (via `backend/app/abm_runs.py`). |
+| `beleidsmodel/` (Mesa + EMA Workbench) | Welke spelregels (headroom, batchvenster, groottebeleid) verlagen de piek zonder dat chat of kritiek werk trager wordt? | Kwartier, een week (optioneel een maand) | Alle cijfers in TERUGKOPPELING_CHALLENGE.md, OVERZICHT_RESULTATEN.md en het dashboard in `beleidsmodel/dashboard/`. Onderbouwing van de spelregels (M4, kernvraag 5). |
+| `engine/` (starter, met reparaties) | Werkt de routering per verzoek tussen echte HTTP-gateways, en is elke beslissing uitlegbaar? | Per verzoek, een dag per kwartier | Interfacepagina's Live gateways en Jaarmodel; verrekening en markt (`settlement.py`, `market.py`). Bewijs voor M1, M2 en S1. |
+
+Het beleidsmodel neemt aanbieders, capaciteit en tarieven over uit `abm/aanbieders.csv`, zodat beide
+modellen hetzelfde netwerk beschrijven.
+
+| | `beleidsmodel/` | `abm/` |
+|---|---|---|
+| Doel | Hefbomen vergelijken en de beste spelregel per scenario vinden | Laten zien wat delen over een jaar oplevert en kost, met kostendeling |
+| Tijdstap | Kwartier | Uur |
+| Periode | Week (of maand) | Kalenderjaar 2027 |
+| Vergelijking | 24 hefboomcombinaties × 4 scenario's, nulmeting en "geen delen"; EMA met 40 onzekerheidsscenario's | Alleen lokaal tegenover capaciteit delen |
+| Uitvoer | Cijfers in de documenten en het dashboard | Interface |
 
 **Waarom niet één model.** De startermotor beslist per verzoek en legt elke stap uit. Dat is wat de jury
 vraagt bij "waarom ging X naar Y" (S1). Maar die motor rekent een dag, en heeft geen hefbomen om beleid
-te vergelijken. Om beleidskeuzes te onderbouwen hebben we een apart model nodig dat honderden runs over
+te vergelijken. Om beleidskeuzes te onderbouwen hebben we een model nodig dat honderden runs over
 langere tijd doet (24 hefboomcombinaties × 4 scenario's, en 40 × 24 in EMA). Beide gebruiken hetzelfde
 netwerk: dezelfde zes aanbieders en dezelfde dataklassen.
 

@@ -42,23 +42,29 @@ zonder de rest van de repo. Standaard gaat uitvoer onder `abm/results/`.
 De tijdstap blijft één uur; werk wordt intern in GPU-seconden berekend. Overheid en onderzoek delen
 kosten zonder marge. Commercieel heeft een afzonderlijk fictief factuurtarief, zonder netwerkopslag.
 Schema 3 van de uitvoer gebruikt expliciete secondevelden; de CLI gebruikt nu `--data-dir`.
-Dit is een zelfstandige CLI-versie; de bestaande interface gebruikt nog de eerdere motor.
+Dezelfde motor voedt de pagina's Dashboard, Routering, Organisaties en Berekeningen van de interface.
 Uitleg, bronnen en appkoppeling: [abm/README.md](abm/README.md).
 
-## Bestaande interface
+## Interface
 
-De interface heeft acht pagina's, in een donker dashboard-ontwerp:
+De interface heeft twee groepen pagina's, in een donker dashboard-ontwerp. Elke pagina draagt het label "Gesimuleerd".
 
-- **Overzicht** (startpagina): één gesimuleerde dag in drie vragen: hoe druk was elke locatie, waar ging het werk van elke organisatie heen, en wie moet wie betalen.
-- **Netwerk:** de organisaties en locaties, met capaciteit, modellen, tarieven en wie wat mag.
-- **Routeer:** dien een aanvraag in, stel de bezetting in, en zie waar de aanvraag heen gaat en waarom, stap voor stap, met alle kandidaten.
-- **Gateways:** vier echte HTTP-gateways, één per organisatie. Stuur een aanvraag als applicatie en zie de berichtenstroom: status opvragen, doorsturen naar een partner, en een partner die zelf weigert. Met een demo in zes stappen, een demo-klok en een knop om de gepubliceerde status te bevriezen.
-- **Scenario:** speel een dag af, en vergelijk naïeve met gecoördineerde routing.
-- **Verrekening:** wie leverde wat aan wie, netto posities en geldstromen.
-- **Jaar:** een heel jaar (2027), met groei, weekenden, vakanties en pieken rond wettelijke termijnen, zoals de aangifte inkomstenbelasting en de btw per kwartaal. De aannames staan in `config/jaar.yaml`, de uitleg in [docs/JAARMODEL.md](docs/JAARMODEL.md). Kies je een andere variant, dan zie je ook wat die over het jaar verandert ten opzichte van het basisbeleid.
-- **Regels:** het actieve beleid en de varianten.
+**Model** (rekent met het ABM in `abm/`, een heel jaar per uur):
 
-Rechtsboven kies je een beleidsvariant. Die geldt dan voor alle pagina's.
+- **Dashboard** (startpagina): alles in één oogopslag.
+- **Routering:** waar gaat een verzoek heen, en waarom.
+- **Organisaties:** wie heeft wat, en onder welke voorwaarden.
+- **Berekeningen:** een nieuwe berekening starten of een eerdere kiezen.
+
+**Werkende demo** (rekent met de startermotor in `engine/`):
+
+- **Live gateways:** vier echte HTTP-gateways, één per organisatie. Stuur een aanvraag als applicatie en zie de berichtenstroom: status opvragen, doorsturen naar een partner, en een partner die zelf weigert.
+- **Jaarmodel:** een heel jaar (2027) met groei, weekenden, vakanties en pieken rond wettelijke termijnen, en de batchplanning. Aannames in `config/jaar.yaml`, uitleg in [docs/JAARMODEL.md](docs/JAARMODEL.md).
+
+De cijfers in de documenten komen uit het beleidsmodel (`beleidsmodel/`), met een eigen dashboard in `beleidsmodel/dashboard/`. Welk model welke vraag beantwoordt: [docs/BESLUITEN.md, B1](docs/BESLUITEN.md#b1-drie-modellen-in-één-repository-welk-model-beantwoordt-welke-vraag).
+
+Op de pagina's van de werkende demo kies je rechtsboven een beleidsvariant van de starter.
+
 
 ## Installeren
 
