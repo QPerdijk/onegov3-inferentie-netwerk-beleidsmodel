@@ -103,6 +103,7 @@ Begin bij **`OVERZICHT_RESULTATEN.md`** (alle resultaten met uitleg, grafieken u
 | 07-11 | Duurkromme, afweging, wachttijd, kalender, per dag | Piek, trade-offs, verdelingen |
 | 12 | Kosten per organisatie | Wie betaalt wat, bij wie |
 | 13-14 | Geen delen | Referentie zonder samenwerking (ieder voor zich) naast nulmeting en beste: gestapeld gebruik en kerncijfers |
+| 15 | Drie varianten per scenario | Onder elkaar: geen delen, delen zonder regels (nulmeting), delen met regels (beste), met kerncijfers |
 
 **Beste combinatie** = hoogste totaalscore: gemiddelde geschaalde verbetering t.o.v. de nulmeting over
 P95-belasting, kwartieren >90%, chat, chat gemeenten, kritiek, deadlines, extern en kosten (gelijk gewicht,

@@ -747,6 +747,50 @@ def fig_geen_delen_kpi(metr, geen_metr, horizon, naam):
     save(fig, naam, dpi=90)
 
 
+def fig_drie_varianten(sn, m_geen, m_nul, m_best, horizon, naam):
+    """Eén scenario, drie varianten onder elkaar: geen delen, delen zonder regels, delen met regels."""
+    varianten = [("1. Geen delen (ieder voor zich)", m_geen),
+                 ("2. Delen zonder regels (nulmeting)", m_nul),
+                 (f"3. Delen met regels (beste: {m_best.beleid.kort})", m_best)]
+    fig, axes = plt.subplots(3, 1, figsize=(16, 11), sharex=True, sharey=True)
+    for ax, (titel, m) in zip(axes, varianten):
+        lagen, t = [], None
+        for o in ORGANISATIES:
+            t, y = uur(m.ts, f"gebruik_{o}_pct")
+            lagen.append(y * m.orgs[o].ref_gpus / 100)
+        lagen.append(sum(uur(m.ts, f"extern_{o}_ref_gpus")[1] for o in ORGANISATIES))
+        ax.stackplot(t, *lagen, colors=[*ORG_KLEUR.values(), "#999999"], alpha=0.85,
+                     labels=[*ORGANISATIES, "extern ingekocht"])
+        ax.axhline(m.nominaal, color="red", ls=":", lw=1)
+        ax.text(t[0], m.nominaal + 0.5, f"eigen capaciteit overheden ({m.nominaal:.0f})", color="red", fontsize=8)
+        if m.scen.uitval:
+            o, van, tot = m.scen.uitval
+            ax.axvspan(m.start + dt.timedelta(days=van), m.start + dt.timedelta(days=tot), color="#000", alpha=0.06)
+            ax.text(m.start + dt.timedelta(days=van + 0.05), 1, f"uitval {o}", fontsize=8, color="#444")
+        x = m.metrics()
+        regels = [("P95-belasting", f"{x['p95_belasting_pct']:.0f}%"),
+                  ("Kwartieren >90%", f"{x['kwartieren_zonder_headroom_pct']:.0f}%"),
+                  ("Chat <10 s", f"{x['interactief_binnen_10s_pct']:.1f}%"),
+                  ("Chat gemeenten", f"{x['chat_gemeenten_binnen_10s_pct']:.1f}%"),
+                  ("Kritiek <5 s", f"{x['kritiek_binnen_5s_pct']:.1f}%"),
+                  ("Gemiste deadlines", f"{x['gemiste_batch_deadlines']}"),
+                  ("Tokens extern", f"{x['aandeel_extern_tokens_pct']:.1f}%"),
+                  ("Kosten", f"EUR {x['kosten_totaal_eur']:,.0f}".replace(",", "."))]
+        ax.text(1.01, 0.5, "\n".join(f"{k:<18}{v:>10}" for k, v in regels),
+                transform=ax.transAxes, va="center", fontsize=9, family="monospace",
+                bbox=dict(boxstyle="round", fc="#f7f7f7", ec="#ccc"))
+        ax.set_title(titel, loc="left", fontsize=12, fontweight="bold")
+        ax.set_ylabel("referentie-GPU's in gebruik")
+        as_tijd(ax, horizon)
+    axes[0].legend(fontsize=8, loc="upper right", ncol=5)
+    fig.suptitle(f"{sn}: opgeteld GPU-gebruik per organisatie (uurgemiddelde) - "
+                 f"{'week' if horizon == 7 else 'maand'} - {SIM}", fontsize=13)
+    fig.autofmt_xdate()
+    fig.tight_layout(rect=(0, 0, 0.84, 0.97))
+    fig.savefig(FIG / naam, dpi=100)
+    plt.close(fig)
+
+
 def main():
     import argparse
     ap = argparse.ArgumentParser()
@@ -775,6 +819,9 @@ def main():
         geen_runs, geen_metr, _ = draai_geen_delen(horizon, metr)
         fig_geen_delen_gestapeld(runs, metr, geen_runs, horizon, f"{tag}_13_geen_delen_gestapeld.png")
         fig_geen_delen_kpi(metr, geen_metr, horizon, f"{tag}_14_geen_delen_kerncijfers.png")
+        for sn in scenarios(horizon):
+            fig_drie_varianten(sn, geen_runs[sn], runs[(sn, NUL)], runs[(sn, beste(metr, sn))], horizon,
+                               f"{tag}_15_drie_varianten_{sn.split()[0]}.png")
         for sn in scenarios(horizon):
             print(f"{tag} {sn}: beste = {beste(metr, sn).naam}", flush=True)
         del runs
